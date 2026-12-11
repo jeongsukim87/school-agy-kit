@@ -1,0 +1,5 @@
+{
+  "name": "school-github",
+  "version": "0.1.0",
+  "description": "깃허브 로그인 확인, 두 컴퓨터 이어 쓰기, 깃허브 Pages 수업 도구 배포 기능을 제공합니다."
+}

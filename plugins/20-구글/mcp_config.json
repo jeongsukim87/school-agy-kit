@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "gws": {
+      "command": "uvx",
+      "args": [
+        "workspace-mcp"
+      ],
+      "env": {
+        "GOOGLE_OAUTH_CREDENTIALS": "./oauth_client.json"
+      }
+    }
+  }
+}

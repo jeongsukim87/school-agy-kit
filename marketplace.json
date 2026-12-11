@@ -1,0 +1,128 @@
+{
+  "name": "school-agy-kit",
+  "owner": {
+    "name": "학교업무 키트 연수팀"
+  },
+  "plugins": [
+    {
+      "name": "school-basic",
+      "description": "학교업무 키트의 개인정보 보호 규칙과 점검·기능·의문 명령을 제공합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-basic.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-work-portal",
+      "description": "설정 마법사, EVPN, 인증서 점검과 나이스 로그인을 돕습니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-work-portal.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-neis-bokmu",
+      "description": "나이스에서 본인 복무, 출장, 41조 연수 신청을 준비하고 상신합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-neis-bokmu.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-neis-attendance",
+      "description": "출결 캘린더, 나이스 출결 입력, 월마감과 출결 MCP를 제공합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-neis-attendance.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-edufine",
+      "description": "에듀파인 지출품의 작성과 결재요청, 물품검수 조회와 등록을 돕습니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-edufine.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-google",
+      "description": "구글 계정 연결 안내, 시트·문서 MCP 초안, 공문 포스터 드라이브 올리기 기능을 제공합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-google.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-hwp",
+      "description": "한글(HWP) MCP 연결 확인과 안전한 문서 읽기 안내를 제공합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-hwp.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-messenger",
+      "description": "쿨메신저·명단쪽지·카카오톡 읽기와 확인 후 보내기 절차를 제공합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-messenger.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-widget",
+      "description": "나이스·에듀파인 바로가기 위젯과 AI 사용량 위젯 설치·시작 프로그램 등록을 안내합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-widget.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-codex",
+      "description": "안티그래비티가 중심이 되어 코덱스(GPT)에 안전한 작업을 나눠 맡기는 기능을 제공합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-codex.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-remote",
+      "description": "폰이나 다른 기기의 웹에서 이 컴퓨터의 안티그래비티에 일을 시키는 리모트 컨트롤을 관리합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-remote.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    },
+    {
+      "name": "school-github",
+      "description": "깃허브 로그인 확인, 두 컴퓨터 이어 쓰기, 깃허브 Pages 수업 도구 배포 기능을 제공합니다.",
+      "version": "0.1.0",
+      "source": {
+        "type": "archive",
+        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-github.zip",
+        "sha256": "<배포 ZIP의 SHA-256>"
+      }
+    }
+  ]
+}

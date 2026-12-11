@@ -1,0 +1,16 @@
+{
+  "개인정보-검사": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \".\\hooks\\개인정보검사.ps1\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

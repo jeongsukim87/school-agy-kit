@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "cal": {
+      "command": "./.venv/Scripts/python.exe",
+      "args": [
+        "-X",
+        "utf8",
+        "mcp_server.py"
+      ]
+    }
+  }
+}
