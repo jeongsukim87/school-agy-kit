@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 [CmdletBinding(DefaultParameterSetName = 'Default')]
 param(
-    [string]$WorkRepoUrl = '<강사 깃허브 주소>',
+    [string]$WorkRepoUrl = 'https://github.com/workcalmkite-hue/neis-automation-kit',
 
     [Parameter(Mandatory = $true, ParameterSetName = 'All')]
     [switch]$All,
@@ -42,7 +42,7 @@ Write-Host '[1/4] 바탕화면의 작업 폴더를 확인합니다.'
 $desktop = [Environment]::GetFolderPath('DesktopDirectory')
 $workRoot = Join-Path $desktop 'obsidian'
 if (-not (Test-Path -LiteralPath $workRoot)) {
-    if ([string]::IsNullOrWhiteSpace($WorkRepoUrl) -or $WorkRepoUrl -eq '<강사 깃허브 주소>') {
+    if ([string]::IsNullOrWhiteSpace($WorkRepoUrl) ) {
         throw '강사가 알려 준 업무 코드 저장소 주소를 -WorkRepoUrl 에 넣어 주세요.'
     }
     $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue
