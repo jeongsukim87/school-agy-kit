@@ -194,7 +194,6 @@ Write-Check '크롬' {
 
 foreach ($tool in @(
     @{ Label = 'Git'; Name = 'git' }
-    @{ Label = 'Node.js'; Name = 'node' }
     @{ Label = 'uv'; Name = 'uv' }
 )) {
     Write-Check $tool.Label {
@@ -203,18 +202,6 @@ foreach ($tool in @(
     }
 }
 
-Write-Check '코덱스' {
-    $codex = Find-Tool 'codex'
-    if (-not $codex) { return '⬜ 안 깔림 | 코덱스 명령을 찾지 못했습니다.' }
-    $login = Invoke-ToolCheck $codex @('login', 'status')
-    if ($null -ne $login -and $login.ExitCode -eq 0 -and $login.Lines -match '^\s*Logged in\b') {
-        return '✅ 됨 | 로그인되어 있습니다.'
-    }
-    if ($null -ne $login -and $login.Lines -match '^\s*Not logged\b') {
-        return '🔑 선생님 로그인 필요 | 코덱스에 직접 로그인해 주세요.'
-    }
-    return "$unknownStatus | 로그인 상태를 확인하지 못했습니다."
-}
 Write-Check 'agy' {
     $script:agy = Find-Tool 'agy'
     if ($agy) { return '✅ 됨 | 이 창에서 agy 명령을 찾았습니다.' }
