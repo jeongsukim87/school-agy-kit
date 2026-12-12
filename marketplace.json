@@ -11,7 +11,7 @@
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-basic.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-basic.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
@@ -21,7 +21,7 @@
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-work-portal.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-work-portal.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
@@ -31,17 +31,17 @@
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-neis-bokmu.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-neis-bokmu.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
     {
       "name": "school-neis-attendance",
-      "description": "출결 캘린더, 나이스 출결 입력, 월마감과 출결 MCP를 제공합니다.",
+      "description": "출결 입력·월마감과 출결 캘린더 MCP 별도 등록을 안내합니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-neis-attendance.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-neis-attendance.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
@@ -51,47 +51,47 @@
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-edufine.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-edufine.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
     {
       "name": "school-google",
-      "description": "구글 계정 연결 안내, 시트·문서 MCP 초안, 공문 포스터 드라이브 올리기 기능을 제공합니다.",
+      "description": "캘린더 연결과 포스터 제작을 돕습니다. 드라이브는 기존 권한이 필요하며 시트·문서 MCP는 준비 중입니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-google.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-google.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
     {
       "name": "school-hwp",
-      "description": "한글(HWP) MCP 연결 확인과 안전한 문서 읽기 안내를 제공합니다.",
+      "description": "한글 설치와 MCP 목록을 확인합니다. 자동 연결과 문서 읽기는 준비 중(실측 후 확정)입니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-hwp.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-hwp.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
     {
       "name": "school-messenger",
-      "description": "쿨메신저·명단쪽지·카카오톡 사용 절차 초안입니다(준비 중).",
+      "description": "쿨메신저·명단쪽지·카카오톡 읽기와 확인 후 보내기 절차를 제공합니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-messenger.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-messenger.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
     {
       "name": "school-widget",
-      "description": "나이스·에듀파인 바로가기 위젯 설치와 시작 프로그램 등록을 안내합니다. AI 사용량 위젯은 준비 중입니다.",
+      "description": "나이스·에듀파인 바로가기 위젯과 AI 사용량 위젯 설치·시작 프로그램 등록을 안내합니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-widget.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-widget.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
@@ -101,7 +101,7 @@
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-codex.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-codex.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
@@ -111,7 +111,7 @@
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-remote.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-remote.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     },
@@ -121,7 +121,7 @@
       "version": "0.1.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/\u003c강사 깃허브 주소\u003e/school-agy-kit/releases/download/v0.1.0/school-github.zip",
+        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-github.zip",
         "sha256": "<배포 ZIP의 SHA-256>"
       }
     }

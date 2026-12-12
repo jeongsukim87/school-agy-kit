@@ -24,7 +24,7 @@ description: 한 장짜리 HTML 수업 도구(시계·타자 연습·활동 페�
        Select-String -Pattern 'token|credential|secret|\.env|출결|명렬|학생|명단|\.csv$|\.xlsx$'
    ```
 
-   걸린 파일이 있으면 즉시 멈추고 파일 이름만 알린다. 공개할 파일만 목록에 넣고, 각 파일의 내용과 `index.html`에서 불러오는 이미지·스크립트 등도 확인한다.
+   걸린 파일이 있으면 즉시 멈추고 건수만 알린다. 이미지·문서 등 훅에서 차단되는 파일은 제외하고 단일 HTML부터 확인한다. 공개할 파일만 목록에 넣고, 각 파일의 내용과 `index.html`에서 불러오는 이미지·스크립트 등도 확인한다.
 
 ## 3. 선생님 확인 (미리 보기)
 
@@ -58,8 +58,14 @@ description: 한 장짜리 HTML 수업 도구(시계·타자 연습·활동 페�
 
    ```powershell
    $repoName = 'class-tool-example'
-   gh repo create $repoName --public --source=. --remote=origin --push
+   gh repo create $repoName --public --source=. --remote=origin
    ```
+   저장소 생성 후 전용 폴더의 origin이 방금 만든 공개 저장소인지 확인한다. 최초 커밋 전체와 전송 대상을 다시 보여 주고 «예»를 받으면 아래 한 줄만 별도로 실행한다. 전송 실패 시 저장소를 다시 만들지 않는다.
+
+   ```powershell
+   git push origin main
+   ```
+
 4. **깃허브 Pages 켜기**:
    - 웹 브라우저 안내: 해당 저장소 → **Settings(설정)** → 왼쪽 **Pages** → **Build and deployment**에서 **Deploy from a branch** 선택 → 브랜치 `main`, 폴더 `/ (root)` → **[Save]**.
    - `gh api`를 이용한 Pages 자동 활성화 명령 세부 옵션은 **(실측 후 확정)**.

@@ -10,7 +10,7 @@ description: "/점검 · ‹뭐가 되고 뭐가 안 돼?›·‹점검해 줘�
 3. ⬜, 🔑 또는 ⚠️가 나온 칸마다 아래에서 맞는 장과 선생님이 할 말 또는 직접 할 일을 한 줄로 붙인다.
 4. ❔ 확인 못 함은 확인 명령의 실패, 시간 초과 또는 예상 밖 출력 등으로 상태를 판정할 수 없었다는 뜻이다. «안티 안에서는 확인이 막힐 수 있어요. 바깥 PowerShell 에서 점검.ps1 을 직접 돌려 보세요.»
 
-시작 메뉴에서 **Windows PowerShell**을 검색해 열고, 바탕화면의 `obsidian`이 작업 폴더라면 아래 두 줄을 차례로 실행한다. 다른 작업 폴더를 쓰면 첫 줄의 위치를 바꾼다.
+시작 메뉴에서 **Windows PowerShell**을 검색해 열고, 바탕화면의 `obsidian`이 작업 폴더라면 아래 두 줄을 차례로 실행한다. 첫 줄이 실패하면 둘째 줄을 실행하지 말고 탐색기에서 실제 업무 폴더를 열어 주소창에 `powershell`을 입력한다. 다른 작업 폴더를 쓰면 첫 줄의 위치를 바꾼다.
 
 ```powershell
 Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\obsidian"

@@ -16,6 +16,7 @@ function Read-Git {
 
     # Windows PowerShell 5.1 treats redirected native stderr as error records.
     $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = -1
     $lines = @(& $git.Source @gitArgs @Arguments 2>$null)
     $exitCode = $LASTEXITCODE
     if ($exitCode -notin $ValidExitCodes) { throw 'Git inspection failed' }
@@ -31,67 +32,68 @@ function Read-GitPaths {
 
 try {
     $context = [Console]::In.ReadToEnd() | ConvertFrom-Json
-    $command = [string]$context.toolCall.args.CommandLine
-    $value = '"[^"]*"|''[^'']*''|[^\s;&|]+'
-    $gitCommandPattern = '(?ix)
-        (?:^|[;&|(\r\n]) \s* (?:&\s*)?
-        (?:
-            "(?:[^"\r\n]*[\\/])?git(?:\.exe)?" |
-            ''(?:[^''\r\n]*[\\/])?git(?:\.exe)?'' |
-            (?:[^\s;&|()"\r\n]*[\\/])?git(?:\.exe)?
-        ) \s+
-        (?:
-            (?: (?-i:-C) \s+ (?<directory>' + $value + ') |
-                (?-i:-c) \s+ (?<config>' + $value + ') |
-                --(?:git-dir|work-tree|namespace|config-env)(?:=|\s+)(?:' + $value + ') |
-                --[\w-]+ )
-            \s+
-        )*
-        ["'']?(?<verb>commit|push)(?=$|[\s;&|)"''])'
-    $gitCommand = [regex]::Match($command, $gitCommandPattern)
-    if (-not $gitCommand.Success) {
+    $command = $context.toolCall.args.CommandLine
+    if ($command -isnot [string] -or [string]::IsNullOrWhiteSpace($command)) { throw 'Missing command' }
+    $command = $command.Trim()
+    # 분리된 한 줄만 허용한다. 인용·연결·별칭으로 검사 대상이 달라지면 중단한다.
+    $plain = $command -replace '[\x60^"''\r\n]', ''
+    if ($plain -match '(?i)\bgh(?:\.exe)?\b.*--push|\bgh(?:\.exe)?\s+(?:api|release\s+upload|gist\s+create)\b|\bsend-pack\b|\bGIT_(?:INDEX_FILE|DIR|WORK_TREE|COMMON_DIR|CONFIG\w*)\b') {
+        throw 'Unsupported command'
+    }
+    $prefix = '(?i)^(?:&\s*)?(?:"(?:[^"$\x60\r\n]*[\\/])?git(?:\.exe)?"|''(?:[^''\r\n]*[\\/])?git(?:\.exe)?''|(?:[^\s;&|()"'']*[\\/])?git(?:\.exe)?)\s+'
+    $single = $prefix + '(?:(?-i:-c)\s+core\.quotepath=false\s+)?'
+    $readOnly = '(?:status|diff|ls-files|check-ignore|log|show|rev-parse|ls-remote|fetch|pull|remote|branch|init|config|add|rm|version|--version)'
+    if ($plain -notmatch '(?i)(?<![\w.-])git(?:\.exe)?\b|(?<![\w.-])(?:commit|push)(?![\w-])') {
         Write-Decision 'allow'
         exit 0
     }
-
+    if ($command -match ($single + $readOnly + '(?:\s|$)') -and
+        $command -notmatch '[;&|\r\n$\x60<>^]' -and $plain -notmatch '(?i)\b(?:commit|push)\b|\balias\.') {
+        Write-Decision 'allow'
+        exit 0
+    }
     $tokens = $null
     $parseErrors = $null
     $syntax = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$tokens, [ref]$parseErrors)
-    $statements = $syntax.EndBlock.Statements
-    if ($parseErrors.Count -ne 0 -or $gitCommand.Index -ne 0 -or $statements.Count -ne 1 -or
-        $statements[0] -isnot [System.Management.Automation.Language.PipelineAst] -or
-        $statements[0].PipelineElements.Count -ne 1 -or
-        $statements[0].PipelineElements[0] -isnot [System.Management.Automation.Language.CommandAst] -or
-        $gitCommand.Value -match '--(?:git-dir|work-tree|namespace|config-env)(?:=|\s)' -or
-        $command -match '(?i)\bGIT_(?:INDEX_FILE|DIR|WORK_TREE|COMMON_DIR)\b') {
-        Write-Decision 'deny' '저장소를 확인할 수 있도록 커밋이나 푸시를 별도 Git 명령 한 줄로 실행해 주세요.'
+    $commands = @($syntax.FindAll({param($node) $node -is [System.Management.Automation.Language.CommandAst]}, $true))
+    $match = [regex]::Match($command, $single + '(?:(?<commit>commit)\s+-m\s+(?:"[^"$\x60\r\n]+"|''[^''\r\n]+'')|push\s+(?<remote>mine|origin)\s+main)$')
+    if (-not $match.Success -or $parseErrors.Count -or $commands.Count -ne 1 -or
+        $command -match '[;&|\r\n\x60$<>^]' -or $commands[0].Redirections.Count) {
+        Write-Decision 'deny' 'Git은 작업 폴더에서 한 줄씩 실행하세요. 커밋은 commit -m "요약", 푸시는 push mine main 또는 수업 전용 push origin main만 검사합니다.'
         exit 0
     }
-
-    foreach ($setting in $gitCommand.Groups['config'].Captures) {
-        if ($setting.Value.Trim('"', "'") -ne 'core.quotepath=false') {
-            Write-Decision 'deny' '별도 Git 설정 값을 적용하면 개인정보 검사를 완료할 수 없습니다.'
-            exit 0
+    $cwd = $context.toolCall.args.Cwd
+    if (-not $cwd) { $cwd = $context.toolCall.args.WorkingDirectory }
+    if (-not $cwd) { $cwd = $context.cwd }
+    if (Get-ChildItem Env: | Where-Object { $_.Name -match '^GIT_(INDEX_FILE|DIR|WORK_TREE|COMMON_DIR|CONFIG|CONFIG_PARAMETERS|CONFIG_GLOBAL|CONFIG_SYSTEM|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE)$' }) {
+        throw 'Unexpected Git environment'
+    }
+    if ($cwd -isnot [string] -or $cwd -notmatch '^(?:[A-Za-z]:[\\/]|\\\\)' -or
+        -not (Test-Path -LiteralPath $cwd -PathType Container)) { throw 'Missing directory' }
+    # 실행 환경이 주입한 안전한 디렉터리 목록은 저장소 선택이나 전송 범위를 바꾸지 않는다.
+    if ($env:GIT_CONFIG_COUNT) {
+        if ($env:GIT_CONFIG_COUNT -notmatch '^\d{1,3}$') { throw 'Invalid config count' }
+        for ($i = 0; $i -lt [int]$env:GIT_CONFIG_COUNT; $i++) {
+            if ([Environment]::GetEnvironmentVariable("GIT_CONFIG_KEY_$i") -ne 'safe.directory') {
+                throw 'Unexpected config'
+            }
         }
     }
-
-    $cwd = [string]$context.cwd
-    if (-not [IO.Path]::IsPathRooted($cwd)) { throw 'Tool working directory unavailable' }
-    $git = Get-Command -Name git -CommandType Application | Select-Object -First 1
+    $git = Get-Command -Name git.exe -CommandType Application | Select-Object -First 1
+    $exe = $commands[0].GetCommandName()
+    if ($exe -notin @('git','git.exe',$git.Source)) { throw 'Unexpected executable' }
     $gitArgs = @('--no-optional-locks', '--no-replace-objects', '-c', 'core.quotepath=false', '-C', $cwd)
-    foreach ($directory in $gitCommand.Groups['directory'].Captures) {
-        $path = $directory.Value.Trim('"', "'")
-        if ($path -match '[\x60$]') { throw 'Git directory is not literal' }
-        $gitArgs += @('-C', $path)
-    }
-
     $root = Read-Git @('rev-parse', '--show-toplevel')
     if ($root.Lines.Count -ne 1) { throw 'Git repository unavailable' }
     $gitArgs = @('--no-optional-locks', '--no-replace-objects', '-c', 'core.quotepath=false', '-C', $root.Lines[0])
-    $namePattern = 'token|credential|secret|\.env|출결|명렬|학생|명단|\.csv$|\.xlsx$|teacher_config|oauth_client'
-    $phonePattern = '010[-.[:space:]]?[0-9]{4}[-.[:space:]]?[0-9]{4}'
+    $namePattern = 'token|credential|secret|\.env|출결|명렬|학생|명단|\.csv$|\.xlsx$|teacher_config|oauth_client|우리학교_|작업기록|품의.*\.json|결재선.*\.json|verify_result|(?:^|/)(?:출력|캡처|codex-personal|codex-business)/|bokmu_.*\.(?:html|png)|chuljang_.*\.png|usage-widget-accounts|\.(?:xlsm?|ods|hwp[x]?|pdf|pfx|p12|pem|key|zip|log|db|png|jpe?g)$'
+    $phonePattern = '(01[016789]|[+]82[-. ]?1[016789])[-. ]?[0-9]{3,4}[-. ]?[0-9]{4}|[[:alnum:]_.%+-]+@[[:alnum:].-]+[.][[:alpha:]]{2,}|[0-9]{6}-[1-4][0-9]{6}|github_pat_[[:alnum:]_]+|gh[pousr]_[[:alnum:]]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+    $filePattern = $phonePattern.Replace('[[:alnum:]', '[a-zA-Z0-9').Replace('[[:alpha:]]','[a-zA-Z]')
+    if ($command -match $filePattern) { throw 'Sensitive message' }
     $approvedPaths = @(
         '.claude/skills/출결등록/SKILL.md',
+        '.claude/skills/나이스출결/SKILL.md',
+        'plugins/30-메신저/skills/명단쪽지/SKILL.md',
         'docs/지시서/1_나이스-학생출결.md',
         'plugins/12-나이스출결/README.md',
         'plugins/12-나이스출결/plugin.json',
@@ -109,27 +111,36 @@ try {
         $tracked = @(Read-GitPaths @('diff', 'HEAD', '--name-only', '--no-renames', '--diff-filter=ACMRT', '-z', '--'))
     }
 
-    $pushing = $gitCommand.Groups['verb'].Value -eq 'push'
+    $pushing = $match.Groups['remote'].Success
+    if (-not $pushing -and -not $staged.Count) {
+        $changes = Read-Git @('diff','--cached','--quiet','--') @(0,1)
+        if ($changes.ExitCode -eq 0) { throw 'No staged changes' }
+    }
     $outgoing = @()
     $historyWithPhone = @()
     if ($pushing) {
         # Include commits whose changes have disappeared from the working tree.
-        $revisions = @('--branches', '--tags')
-        if ($head.ExitCode -eq 0) { $revisions += 'HEAD' }
-        $revisions += @('--not', '--remotes', '--')
-        $log = @('log', '-m', '--format=', '--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', '-z')
+        $remote = $match.Groups['remote'].Value
+        $revisions = @('refs/heads/main')
+        $base = 'refs/remotes/' + $remote + '/main'
+        $known = Read-Git @('rev-parse','--verify','--quiet',$base) @(0,1)
+        if ($known.ExitCode -eq 0) { $revisions += '^' + $base }
+        $revisions += '--'
+        $messages = Read-Git (@('log','--format=%B') + $revisions)
+        if (($messages.Lines -join [char]10) -match $filePattern) { throw 'Sensitive commit message' }
+        $log = @('log', '--root', '-m', '--format=', '--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', '-z')
         $outgoing = @(Read-GitPaths ($log + @('--diff-filter=ACMRT') + $revisions))
-        $historyWithPhone = @(Read-GitPaths ($log + @('-G', $phonePattern) + $revisions))
+        $historyWithPhone = @(Read-GitPaths ($log + @('--text', '-G', $phonePattern) + $revisions))
     }
 
     foreach ($file in ($staged + $unstaged + $tracked + $outgoing)) {
-        if (($file -match $namePattern -and $file -cnotin $approvedPaths) -or $file -match $phonePattern) {
+        if (($file -match $namePattern -and $file -cnotin $approvedPaths) -or $file -match $filePattern) {
             Write-Decision 'deny' '개인정보 검사에서 민감한 파일 이름을 발견했습니다. 경로와 파일 이름은 공유하지 않습니다.'
             exit 0
         }
     }
 
-    $search = @('grep', '-I', '-l', '-z', '-E', '-e', $phonePattern, '--')
+    $search = @('grep', '-a', '-l', '-z', '-E', '-e', $phonePattern, '--')
     $phoneFound = $false
     if ($staged.Count -gt 0) {
         $indexPhones = @(Read-GitPaths (@('grep', '--cached') + $search[1..($search.Count - 1)]) @(0, 1))
@@ -140,7 +151,7 @@ try {
         $phoneFound = @($worktreePhones | Where-Object { $_ -cin $unstaged }).Count -gt 0
     }
     if ($phoneFound -or $historyWithPhone.Count -gt 0) {
-        Write-Decision 'deny' '개인정보 검사에서 전화번호 형태를 발견했습니다. 연락처와 파일 이름은 공유하지 않습니다.'
+        Write-Decision 'deny' '개인정보 검사에서 연락처·식별번호 또는 열쇠 형태를 발견했습니다. 연락처와 파일 이름은 공유하지 않습니다.'
     }
     elseif ($pushing) {
         Write-Decision 'force_ask' '로컬 원격 추적 정보로는 실제 푸시 범위를 확정할 수 없습니다. 원격·브랜치·커밋을 가려 미리 보여 주고 선생님의 «예» 확인을 받아 주세요.'

@@ -14,11 +14,11 @@ description: 안티그래비티가 중심이 되어 코드·문서 훑기나 초
    codex --version
    codex login status
    ```
-2. `codex`를 못 찾으면 Node.js(`node --version`, `npm --version`)를 확인한다.
+2. `codex`를 못 찾으면 Node.js(`node --version`, `npm.cmd --version`)를 확인한다.
    - Node.js가 없으면 [nodejs.org](https://nodejs.org)에서 LTS 버전을 설치하도록 안내한다.
    - npm이 있으면 선생님 확인 후 전역 설치를 진행한다:
      ```powershell
-     npm install -g @openai/codex
+     npm.cmd install -g @openai/codex
      ```
 3. `Logged in using ChatGPT`가 아니면 **선생님 차례**로 안내한다. 선생님이 터미널에서 직접 로그인한다(로그인은 대신하지 않는다):
    ```powershell
@@ -39,8 +39,11 @@ $OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($f
 $prompt = @'
 <한국어 지시: 대상 파일, 할 일, 짧은 출력 형식(예: 10줄 이내)>
 '@
-$prompt | codex exec -s read-only --ephemeral -C "<작업 폴더>" -o "$env:TEMP\codex_out.txt" - *> $null
-Get-Content "$env:TEMP\codex_out.txt" -Encoding utf8
+$outFile = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N') + '.txt')
+$prompt | codex exec -s read-only --ephemeral -C "<작업 폴더>" -o $outFile - *> $null
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outFile -PathType Leaf)) { throw '결과를 받지 못했습니다.' }
+$answer = Get-Content -LiteralPath $outFile -Encoding UTF8 -Raw
+if ([string]::IsNullOrWhiteSpace($answer)) { throw '빈 결과입니다.' }
 ```
 
 - 작업 폴더가 깃 저장소가 아니면 `--skip-git-repo-check`를 붙인다.
@@ -67,3 +70,5 @@ Get-Content "$env:TEMP\codex_out.txt" -Encoding utf8
 - 학생 정보는 건수로만 보고하고, 연락처·이메일·인증서 이름·학교 이름은 화면·대화·저장소에 적지 않는다.
 - `dangerously` 플래그는 절대 사용하지 않으며, 파일 수정·삭제·전송은 바뀔 내용을 미리 보여 주고 선생님이 «예»라고 답한 뒤에만 실행한다.
 - 결과 파일과 임시 파일은 저장소 밖(`$env:TEMP`)에만 두고 깃에 올리지 않는다.
+
+PowerShell이 npm의 스크립트 실행을 막으면 `codex.cmd` 존재를 확인하고 해당 명령을 쓴다. 업무 폴더 전체를 넘기지 않는다. 승인한 공개 자료만 담은 별도 폴더를 작업 위치로 지정한다. 결과 누락·빈 파일·실패 시 이전 결과를 사용하지 않는다.

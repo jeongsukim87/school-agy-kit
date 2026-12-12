@@ -43,12 +43,7 @@ gh auth login
 
 ## 4. 커밋 이름표 확인 (이 폴더에만)
 
-작업 폴더에 `git config user.name`이 비어 있으면, 실제 개인 이메일을 쓰지 말고 이 폴더에만 깃허브 노리플라이 주소를 쓰도록 안내한다:
-
-```powershell
-git config user.name "<본인-깃허브-아이디>"
-git config user.email "<본인-깃허브-아이디>@users.noreply.github.com"
-```
+커밋 이름과 주소는 선생님이 직접 확인한다. 실제 이름이나 개인 주소 대신 공개용 별명과 GitHub 계정 설정의 비공개 커밋 주소를 이 폴더에만 적용한다. 값을 대화에 붙여넣지 않는다.
 
 ## 5. 연결 확인
 

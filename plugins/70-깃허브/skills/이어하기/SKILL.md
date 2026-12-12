@@ -14,7 +14,7 @@ description: 컴퓨터 두 대 이상에서 작업 폴더를 안전하게 이어
 | `mine` | 선생님 본인 **비공개** 저장소 (`git remote get-url mine`) | 받기·올리기 전부 여기 |
 | `origin` | 키트 원본 저장소 | 새 버전 확인·받기만. **절대 push 하지 않는다** |
 
-모든 git 명령 전에 `git config core.quotepath false`를 실행해 한글 파일명이 깨지지 않게 한다.
+파일명 검사 때 `git -c core.quotepath=false status --short`처럼 실행해 한글 파일명이 깨지지 않게 한다.
 
 ---
 
@@ -39,7 +39,7 @@ description: 컴퓨터 두 대 이상에서 작업 폴더를 안전하게 이어
 
 ## B. «올려 줘 / 오늘 끝 / 마무리해 줘» — 끝낼 때
 
-선생님이 직접 요청한 경우에만 실행한다.
+«오늘 끝»만으로는 메모까지만 진행한다. 커밋·푸시는 선생님이 직접 요청한 경우에만 실행한다. 현재 브랜치가 main이고 mine의 가져오기·보내기 주소가 모두 본인 소유 비공개 저장소인지 확인한다. 확인 불가 시 중단한다.
 
 1. **`이어하기.md` 맨 위에 오늘 기록 추가** (10개를 넘으면 오래된 기록부터 `## 지난 기록` 아래로 한 줄씩 줄인다):
    - 날짜는 직접 계산하지 않고 코드로 확인한다:
@@ -50,18 +50,18 @@ description: 컴퓨터 두 대 이상에서 작업 폴더를 안전하게 이어
    - 학생 이름·번호·연락처·인증서 이름·학교 이름·비밀번호는 한 글자도 적지 않고 «출결 4건 입력»처럼 건수로만 적는다.
 2. **커밋 전 개인정보 검사 세 줄** (Windows PowerShell 5.1):
    ```powershell
-   git config core.quotepath false
-   git status -uall
-   git ls-files --cached --others --exclude-standard | Select-String -Pattern "token|credential|secret|\.env|출결|명렬|학생|명단|우리학교_|작업기록|품의\.json|나의결재선\.json|\.csv$|\.xlsx$"
+   git -c core.quotepath=false diff --cached --name-only
+   git -c core.quotepath=false status -uall
+   git -c core.quotepath=false ls-files --cached --others --exclude-standard
    ```
-   - 키트 원본과 대조해 기존 스킬·안내서임을 확인한 경로(`.claude/skills/출결등록/SKILL.md`, `docs/지시서/1_나이스-학생출결.md` 등)는 이름 일치만으로 차단하지 않는다. 수정된 내용은 개인정보를 따로 점검한다. 그 밖에 학생 자료·명단·설정·열쇠 파일이 걸리거나 용도가 불명확하면 **즉시 멈추고 해당 파일 이름만 알린다.**
+   - 키트 원본과 대조해 기존 스킬·안내서임을 확인한 경로(`.claude/skills/출결등록/SKILL.md`, `docs/지시서/1_나이스-학생출결.md` 등)는 이름 일치만으로 차단하지 않는다. 수정된 내용은 개인정보를 따로 점검한다. 그 밖에 학생 자료·명단·설정·열쇠 파일이 걸리거나 용도가 불명확하면 **즉시 멈추고 해당 건수만 알린다.**
    - 이번에 새로 올라갈 파일(`git status --short`)을 하나씩 점검해 학생 이름·연락처·열쇠 파일이 없는지 본다.
-3. **미리 보기와 확인**: 올라갈 **파일 이름 목록**과 대상 원격(`mine` 비공개 저장소)을 보여 주고(파일 안의 개인정보 값은 출력하지 않음), 선생님이 **«예»**라고 답한 뒤에만 다음 단계로 간다.
-4. **커밋 이름표 확인**: `git config user.name`이 비어 있으면 이 폴더에만 `<깃허브아이디>` / `<깃허브아이디>@users.noreply.github.com`으로 설정한다(실제 이메일을 묻거나 넣지 않는다).
-5. **커밋**: `git add -A` → 한국어 한 줄 요약 메시지로 커밋한다.
+3. **미리 보기와 확인**: 올라갈 **민감한 값을 가린 파일 목록**과 대상 원격(`mine` 비공개 저장소)을 보여 주고(파일 안의 개인정보 값은 출력하지 않음), 선생님이 **«예»**라고 답한 뒤에만 다음 단계로 간다.
+4. **커밋 이름표 확인**: `git config user.name`이 비어 있으면 이 폴더에만 공개용 별명과 계정 설정의 비공개 커밋 주소를 선생님이 직접 설정한다(실제 이메일을 묻거나 넣지 않는다).
+5. **커밋**: `git add -- "승인한 파일"`로 하나씩 추가하고 삭제·기존 스테이징까지 다시 확인한다. 승인 목록과 정확히 같을 때만 `git commit -m "작업 요약"`으로 커밋한다.
 6. **올리기 전 한 번 더 확인**: `git fetch mine` 후 `git log --oneline main..mine/main`에 다른 컴퓨터가 먼저 올린 커밋이 있으면 멈추고 A-3처럼 여쭌다.
-7. **푸시**: `git push mine main` (`--force` 절대 금지, `origin` 푸시 절대 금지).
-8. **결과 확인**: `git rev-parse --short main`과 `git ls-remote mine main`이 같은지 확인한 뒤, 커밋 앞 7자리와 함께 완료를 보고한다.
+7. **푸시**: 보낼 커밋 전체와 목적지를 가려 보여 주고 다시 «예»를 받으면 `git push mine main` (`--force` 절대 금지, `origin` 푸시 절대 금지).
+8. **결과 확인**: `git rev-parse main`과 `git ls-remote mine refs/heads/main` 첫 열의 전체 해시가 같은지 확인한 뒤, 커밋 앞 7자리와 함께 완료를 보고한다.
 
 ## `이어하기.md` 형식
 
@@ -77,7 +77,7 @@ description: 컴퓨터 두 대 이상에서 작업 폴더를 안전하게 이어
 
 ## 하지 않는 것
 
-- `git push --force`, `git reset --hard`, `git stash`를 선생님께 묻지 않고 쓰지 않는다.
+- 강제 푸시와 강제 초기화는 하지 않는다. 변경 사항을 임의로 숨기지 않는다.
 - `origin`(키트 원본)에 푸시하지 않는다.
 - 사용자 설정 폴더(로그인 정보·대화 기록)와 `.gitignore` 대상(`우리학교_메모.md`, `작업기록.md`, 설정·열쇠 파일)을 저장소에 올리지 않는다.
 

@@ -22,7 +22,7 @@
   [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
   git -c core.quotepath=false status --short --untracked-files=all
   git -c core.quotepath=false diff --cached --name-only
-  git -c core.quotepath=false ls-files | Select-String -Pattern 'token|credential|secret|\.env|출결|명렬|학생|명단|\.csv|\.xlsx'
+  git -c core.quotepath=false ls-files --cached --others --exclude-standard
   git -c core.quotepath=false diff HEAD --name-only  # 첫 커밋 전에는 위의 스테이징 목록을 확인
   ```
 - 푸시 전에는 실제 원격·브랜치와 보낼 커밋 범위를 확인하고, 개인정보를 가린 미리 보기를 보여 준 뒤 선생님이 «예»라고 답하면 실행한다.
@@ -37,7 +37,15 @@
 - 전체 DOM을 순회하지 않는다. `aria-label` 등으로 대상을 좁히고 보이는 요소만 다룬다. 전역 «닫기»를 누르지 않고 해당 대화상자 안의 버튼만 사용한다.
 - 랜선 업무망과 EVPN 중 어느 쪽인지 확인한다. EVPN일 때는 `run_vpn.py`로 연결·작업·끊기를 한 번에 처리한다. 앞에는 가상환경 파이썬을 쓰고 실행 도구에 10분(600000ms)을 준다. 마지막 `RESULT_JSON`으로 확인한다.
   ```powershell
-  .\.venv\Scripts\python.exe -X utf8 run_vpn.py -- python <업무스크립트>
+  .\.venv\Scripts\python.exe -X utf8 run_vpn.py -- python -X utf8 evpn.py ping
   ```
 - EVPN 상태는 먼저 `.\.venv\Scripts\python.exe -X utf8 evpn.py`로 본다. 인증서 창이 뜨지 않으면 대기 시간을 바꾸기 전에 `.\.venv\Scripts\python.exe -X utf8 neis_cert.py`로 인증서 프로그램 상태를 확인한다.
 - 정부 시스템 자동화에는 학교·교육청 지침을 위반할 위험이 있다. 본인 업무 범위에서만 사용하고 남의 계정이나 인증서는 사용하지 않는다.
+
+## 실행이 막히거나 결과가 불명확할 때
+
+- 작업 폴더에 대상 스크립트와 `.venv\Scripts\python.exe`가 있는지 먼저 본다. 누락이면 키트 폴더에서 `.\install.ps1 -PrepareOnly`로 환경을 준비한다. 원본 업무 스크립트가 없으면 출처와 버전을 확인하고 중단한다.
+- 예시의 날짜는 실제 요청으로 바꾼다. 로그인·설정·명단·캡처는 선생님이 직접 확인한다. 자동 실행은 `$result = & .\.venv\Scripts\python.exe -X utf8 main.py --dry-run 2>&1`처럼 출력을 변수에 받고 바로 `$LASTEXITCODE`를 확인한다. 원문을 보여 주지 않는다.
+- 업무 코드가 남기는 `출력/`, `캡처/`, 결과 JSON, 신청 화면, 팝업 HTML은 실행 전 추적·동기화 대상에서 제외됐는지 확인한다. 자동 생성물까지 보호할 수 없으면 중단한다.
+- EVPN 예시는 연결 시험이다. `python -X utf8` 뒤에 실제 업무 파일과 인자를 넣는다. 마지막 `RESULT_JSON`은 연결·종료 결과다. 앞쪽 업무 결과와 실제 목록을 따로 확인한다. 실패나 시간 초과가 나도 저장·등록·상신·인쇄를 반복하지 않는다.
+- Git 명령은 작업 폴더에서 한 줄씩 실행한다. 이름 검사와 함께 승인한 변경 내용, 커밋 메시지, 전송할 모든 커밋을 확인한다. 한 번 들어갔다 지워진 파일도 확인한다. 가리지 않은 출력이나 경로는 대화로 보내지 않는다. 훅이 차단하면 별칭·다른 도구로 우회하지 않는다.

@@ -11,16 +11,13 @@ description: 나이스·에듀파인 바로가기 위젯(widget/)과 AI 사용�
 
 1. Windows PC인지 확인한다. 맥·리눅스 환경이면 «해당 없음»으로 안내한다.
 2. 작업 폴더에서 `widget\바로가기위젯.pyw`, `widget\바로가기_설정.py`, `widget\바로가기_설정창.pyw`, `widget\open_widget.cmd`를 확인한다.
-3. 가상환경의 `python.exe`와 `pythonw.exe`가 있고 의존성을 읽을 수 있으면 설치를 반복하지 않는다. 준비가 필요할 때만 선생님께 시작 메뉴에서 **Windows PowerShell**을 직접 열고 작업 폴더로 이동한 뒤 `.\setup.ps1`을 실행하도록 안내한다. `widget\install.ps1`은 준비 작업을 다시 실행하고 실패 시 입력을 기다리므로 에이전트 실행에 사용하지 않는다.
+3. 가상환경의 `python.exe`와 `pythonw.exe`가 있고 의존성을 읽을 수 있으면 설치를 반복하지 않는다. 준비가 필요할 때만 선생님께 시작 메뉴에서 **Windows PowerShell**을 직접 열고 작업 폴더로 이동한 뒤 `.\setup.ps1 -Widget`을 실행하도록 안내한다. `widget\install.ps1`은 준비 작업을 다시 실행하고 실패 시 입력을 기다리므로 에이전트 실행에 사용하지 않는다.
 
 ## 2. 나이스·에듀파인 바로가기 위젯 설치
 
 바탕화면에 [나이스] [에듀파인] [문서등록대장] [공람] [검수] [복무] [포스터] 단추와 문서등록대장 키워드 알림을 띄운다.
 
-1. 설정이 이미 있는지 가려서 확인한다:
-   ```powershell
-   $widgetConfig = & .\.venv\Scripts\python.exe -X utf8 show_config.py 2>&1
-   ```
+1. 선생님이 직접 연 PowerShell에서 `.\.venv\Scripts\python.exe -X utf8 show_config.py`로 설정 여부만 확인한다.
 2. 설정이 없거나 바로가기를 새로 만들어야 하면, 선생님이 직접 지역·인증서 이름·인증서 암호·출근/퇴근 시각·연락처를 입력하도록 설정 창을 연다.
    - 설정 창에서만 입력하도록 안내한다. 터미널용 `바로가기_설정.py`는 입력을 기다리고 연락처를 그대로 표시하므로 실행하지 않는다.
    - 바로가기 생성으로 바탕화면과 시작 프로그램이 바뀐다는 점을 미리 보여 주고 «예»를 받는다. 작업 폴더에서 설정 창을 연다.
@@ -57,7 +54,7 @@ $usageOutput = & "$env:USERPROFILE\.gemini\bin\agy.exe" usage --json 2>$null
 
 1. 시작 프로그램 폴더(`$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup`)에 만든 `.lnk` 파일이 실제로 생겼는지 확인하고 파일 존재 여부로 보고한다.
 2. 바탕화면에 위젯 창이 떴는지 선생님께 확인을 요청한다.
-3. 설정 확인 시 `show_config.py` 결과에서 연락처·인증서 이름 값은 다시 출력하지 않고 «설정됨 / 설정 안 됨»으로만 안내한다.
+3. 설정 확인 시 선생님이 직접 연 PowerShell에서 `show_config.py` 결과 중 연락처·인증서 이름 값은 다시 출력하지 않고 «설정됨 / 설정 안 됨»으로만 안내한다.
 
 ## 꼭 지킬 것
 

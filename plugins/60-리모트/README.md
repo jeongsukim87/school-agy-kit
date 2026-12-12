@@ -6,13 +6,13 @@
 
 ## 켜기
 
-안티그래비티 CLI(`agy`)가 설치된 본인 전용 Windows 컴퓨터와 구글 계정(AI Pro 로그인)이 필요합니다. 아래 명령의 `<이름>`에는 개인정보가 들어가지 않은 기기 별명을 넣습니다.
+안티그래비티 CLI(`agy`)가 설치된 본인 전용 Windows 컴퓨터와 구글 계정(AI Pro 로그인)이 필요합니다. 아래 명령의 `학교PC`에는 개인정보가 들어가지 않은 기기 별명을 넣습니다.
 
 ```powershell
-& "$env:USERPROFILE\.gemini\bin\agy.exe" remote-control start --session --name <이름>
+& "$env:USERPROFILE\.gemini\bin\agy.exe" remote-control start --session --name "학교PC"
 ```
 
-연수 기본값인 `--session`을 쓰면 로그아웃할 때 리모트가 멈춥니다. 이 옵션을 빼면 부팅할 때마다 시작합니다. Windows가 로그온 작업 만들기를 거부해 `Access is denied`가 표시되면 시작프로그램 레지스트리 항목으로 자동 등록됩니다. 이 경우에도 정상 동작하며, 실제로 켜져 있어도 `status`에 `not registered`가 표시될 수 있습니다. 연결 여부는 웹 목록에 기기 이름이 보이는지로 확인합니다.
+연수 기본값인 `--session`을 쓰면 로그아웃할 때 리모트가 멈춥니다. 이 옵션을 빼면 부팅할 때마다 시작합니다. `Access is denied`가 뜨면 성공으로 단정하지 말고 PC 상태와 웹 목록을 함께 확인하세요. 자동 등록 여부는 (실측 후 확정).
 
 ## 폰에서 연결하기
 
@@ -23,10 +23,12 @@
 
 ## 안전하게 사용하고 끄기
 
-폰에서 보낸 말도 학교 컴퓨터에서 그대로 실행됩니다. Turbo 권한이면 묻지 않고 실행합니다. 공용 PC나 남의 컴퓨터에서는 켜지 않습니다. 개인정보 규칙과 훅은 그대로 적용됩니다.
+폰에서 보낸 말도 학교 컴퓨터에서 그대로 실행됩니다. Turbo 권한이면 묻지 않고 실행합니다. 공용 PC나 남의 컴퓨터에서는 켜지 않습니다. 개인정보 규칙을 지키고 훅 적용 여부는 별도로 확인하세요(실측 후 확정).
 
 연수가 끝나면 다음 명령으로 리모트 등록과 시작프로그램 항목까지 해제합니다.
 
 ```powershell
 & "$env:USERPROFILE\.gemini\bin\agy.exe" remote-control stop
 ```
+
+종료 후 `remote-control status`와 웹 목록을 함께 확인하세요. 표시가 다르면 종료 여부를 단정하지 말고 해당 PC에서 확인하세요.

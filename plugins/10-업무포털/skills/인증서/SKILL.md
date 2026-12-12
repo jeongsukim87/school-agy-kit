@@ -17,10 +17,10 @@ KCaseAgent는 이 PC의 `127.0.0.1:39721`에서 인증서 창을 띄운다. 교�
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 neis_cert.py install
-.\.venv\Scripts\python.exe -X utf8 run_vpn.py --minutes 5 -- python neis_cert.py install
+.\.venv\Scripts\python.exe -X utf8 run_vpn.py --minutes 5 -- python -X utf8 neis_cert.py install
 ```
 
-인증서 이름·비밀번호를 다시 설정할 때는 «업무포털준비»의 `fix_cert.py` 절차를 따른다.
+인증서 이름·비밀번호를 다시 설정할 때는 «업무포털준비»의 `setup_wizard.py` 절차를 따른다.
 
 ## 꼭 지킬 것
 

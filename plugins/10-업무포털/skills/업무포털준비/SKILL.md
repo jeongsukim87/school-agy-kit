@@ -17,7 +17,7 @@ Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\obsidian"
 .\.venv\Scripts\python.exe -X utf8 show_config.py
 ```
 
-«출결 연결해 줘»는 건너뛴 구글 캘린더 설정을 잇는 요청이다. 작업 폴더에 `oauth_client.json`이 없으면 그 폴더의 `docs/02_구글-연동.md`에 따라 선생님이 열쇠 파일을 준비한다. 파일이 있으면 선생님이 같은 PowerShell 창에서 아래 명령을 실행하고, 구글 로그인 창이 열리면 직접 로그인한다. 끝나면 같은 PowerShell 창에서 `show_config.py`로 확인하고 안티그래비티를 다시 시작한다.
+«출결 연결해 줘»는 건너뛴 구글 캘린더 설정을 잇는 요청이다. 작업 폴더에 `oauth_client.json`이 없으면 그 폴더의 `docs/02_구글-연동.md`에 따라 선생님이 열쇠 파일을 준비한다. 파일이 있으면 누락된 분류 캘린더를 생성할 수 있음을 설명하고 «예»를 받은 뒤 선생님이 같은 PowerShell 창에서 아래 명령을 실행하고, 구글 로그인 창이 열리면 직접 로그인한다. 끝나면 같은 PowerShell 창에서 `show_config.py`로 확인하고 안티그래비티를 다시 시작한다.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 setup_wizard.py --calendar
@@ -27,3 +27,8 @@ Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\obsidian"
 
 - 학생 이름·번호·출결 사유는 가리고 학생 자료는 건수로만 말한다. 연락처·인증서 이름·학교 이름·비밀번호는 화면이나 대화에 옮기지 않는다. 개인정보와 자격증명은 깃에 올리지 않는다.
 - 보내기·상신·결재요청·지우기는 대상과 내용을 개인정보를 가려 먼저 보여 주고 선생님이 «예»라고 답한 뒤에만 실행한다.
+
+## 중간에 창이 닫히면
+
+마법사에는 10분을 둔다. «창이 닫혔어요»라고 하면 다시 설정하기 전에 직접 연 PowerShell에서 `show_config.py`로 저장 여부만 확인한다. 창이 바로 사라지면 위 세 줄을 기존 PowerShell에서 한 줄씩 실행한다. 첫 줄이 실패하면 멈추고 실제 업무 폴더를 탐색기에서 열어 주소창에 `powershell`을 입력한다.
+복무만 쓸 때는 구글 연결을 건너뛸 수 있다. 출결은 본인 계정에 9개가 연결됐는지 따로 확인한다. 마법사에서도 생성 전에 동의를 받는다. 인증서 설정이 남아 있으면 구글 오류만 해결하고 `--calendar`로 이어 간다.

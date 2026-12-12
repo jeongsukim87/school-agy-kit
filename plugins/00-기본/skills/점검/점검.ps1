@@ -137,8 +137,21 @@ Write-Check '파이썬 가상환경' {
 }
 Write-Check '설정 파일' {
     if (-not $isWindowsHost) { return '➖ 해당 없음 | 윈도우용 설정 위치 점검입니다.' }
-    if (-not $env:LOCALAPPDATA) { return "$unknownStatus | 설정 파일 위치를 확인하지 못했습니다." }
-    $path = Join-Path $env:LOCALAPPDATA 'neis-automation\teacher_config.json'
+    # teacher_config.py와 같은 순서로 검사한다. 파일 내용은 읽지 않는다.
+    if ($env:NEIS_CONFIG_DIR) {
+        $path = Join-Path $env:NEIS_CONFIG_DIR 'teacher_config.json'
+    } else {
+        $local = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { $env:USERPROFILE }
+        if (-not $local) { return "$unknownStatus | 설정 파일 위치를 확인하지 못했습니다." }
+        $path = Join-Path $local 'neis-automation\teacher_config.json'
+        $packages = Join-Path $local 'Packages'
+        if (Test-Path -LiteralPath $packages -PathType Container) {
+            foreach ($dir in Get-ChildItem -LiteralPath $packages -Directory -Filter 'Claude_*') {
+                $candidate = Join-Path $dir.FullName 'LocalCache\Local\neis-automation\teacher_config.json'
+                if (Test-Path -LiteralPath $candidate -PathType Leaf) { $path = $candidate; break }
+            }
+        }
+    }
     if (Test-Path -LiteralPath $path -PathType Leaf) { return '✅ 됨 | 설정 파일이 있습니다.' }
     return '🔑 선생님 로그인 필요 | 설정 마법사를 완료해 주세요.'
 }
@@ -223,7 +236,7 @@ Write-Check '리모트' {
         return "$unknownStatus | 리모트 등록 상태를 확인하지 못했습니다."
     }
     if ($result.Lines -match '^\s*Daemon status:\s*not registered\s*$') {
-        return '⚠️ 리모트 등록 필요 | 이 컴퓨터가 리모트에 등록되지 않았습니다.'
+        return "$unknownStatus | 등록 표시가 없습니다. 웹 기기 목록도 확인하세요."
     }
     if ($result.Lines -match '^\s*Daemon status:\s*\S') {
         return '✅ 됨 | 리모트 상태를 확인했습니다.'

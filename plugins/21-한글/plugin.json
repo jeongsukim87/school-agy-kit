@@ -1,5 +1,5 @@
 {
   "name": "school-hwp",
   "version": "0.1.0",
-  "description": "한글(HWP) MCP 연결 확인과 안전한 문서 읽기 안내를 제공합니다."
+  "description": "한글 설치와 MCP 목록을 확인합니다. 자동 연결과 문서 읽기는 준비 중(실측 후 확정)입니다."
 }
