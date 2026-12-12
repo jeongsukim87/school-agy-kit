@@ -5,7 +5,7 @@ description: "/의문 ○○ · ‹이거 돼?›·‹어떻게 해?› 처럼 �
 
 # 의문
 
-1. 내장 안내서 `antigravity_guide`, `agy-customizations`, `plugin`과 해당 명령의 `agy help <명령>`을 먼저 읽는다.
+1. 내장 스킬 `antigravity-guide`와 `agy-customizations`를 먼저 읽는다. 플러그인 문의는 설치된 내장 스킬 `plugin` 또는 `agy-customizations`의 `docs/plugins.md`를 참고한다. 명령은 `agy help`와 해당 하위 명령의 `--help`로 확인한다.
 2. 답이 없으면 [안티그래비티 공식 문서](https://antigravity.google/docs)를 찾아본다.
 3. 1부 1-4장의 두 질문으로 확인 수단을 고른다. «쓸 수 있는 API나 MCP가 있나요?»가 예면 MCP부터 확인한다. 이어 «웹 화면인가요?»가 예면 브라우저, PC 프로그램이면 UI 자동화를 쓴다. 글자 스냅샷으로 먼저 읽고, 막힐 때만 캡처와 마우스를 쓴다.
 4. 읽기만 하는 확인을 한 번 해 본다. 결과를 «된다 / 안 된다 / 선생님 차례» 중 하나와 근거 한 줄로 알려 드린다. 로그인이 필요하면 선생님이 직접 하실 위치를 안내한다. 확인하지 못했으면 «확인 못 함»과 어디까지 확인했는지를 적는다.

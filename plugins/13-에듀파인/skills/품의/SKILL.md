@@ -5,17 +5,43 @@ description: "에듀파인 지출품의를 작성하고 확인받아 결재를 �
 
 # 지출품의
 
+실행 전 선생님께 평소 크롬에서 업무포털을 로그아웃하고, 자동으로 열리는 에듀파인·기안기 창을 실행 중에 건드리지 않도록 안내한다.
+
+처음 사용하거나 학교 양식이 바뀌었으면 작업 폴더에서 화면을 열어 메뉴를 확인하고, 최근 품의 최대 8건을 읽어 제목·개요 양식과 예산 줄을 확인한다. 결재요청을 준비할 때는 저장된 결재선도 조회한다.
+
+```powershell
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_punui.py 열기 2>&1
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_punui.py 읽기 --건수 8 2>&1
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_결재선목록.py 2>&1
+```
+
+이 명령들을 포함해 아래 작업도 EVPN을 쓰는 경우 반드시 감싼다. 예를 들어 최근 품의 조회는 다음과 같다.
+
+```powershell
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 run_vpn.py --minutes 8 -- python edufine_punui.py 읽기 --건수 8 2>&1
+```
+
+실행 출력에는 실명이나 학교 정보가 들어갈 수 있다. 아래 쓰기 명령도 같은 방식으로 출력 전체를 변수에 받아 원문을 내보내지 않는다. 선생님께 필요한 양식과 조회 건수만 가려서 알린다.
+
 작업 폴더의 `품의.json`에 제목·개요·예산·품목을 준비한다. 품목은 내용·규격·수량·단가를 쓴다. 결재요청까지 할 때는 과제카드·공개여부·결재선도 준비한다. 예산과 과제카드는 해당 줄을 구별할 수 있는 문구를 사용하고, 결재선은 기안기의 «나의결재선»에 저장된 이름을 쓴다. 후보가 여러 건이거나 정보가 비어 있으면 선생님께 확인한다.
+
+자동 결재요청의 공개여부는 `공개` 또는 `비공개`만 지원한다. `부분공개`가 필요하면 선생님이 기안기에서 직접 선택하고 처리하도록 안내한다. 연습 제목과 개요에는 `[연습]`을 붙이고, 실제 결재요청 전에는 두 곳에서 `[연습]`이 빠졌는지 확인한다.
 
 아래에서 요청받은 단계의 명령만 실행한다. 첫 줄은 신규 화면을 채우고 멈춘다. 저장을 요청받으면 둘째 줄을 사용한다. 결재요청 전에는 품목, 합계, 예산, 공개여부와 결재 경로를 민감한 값을 가려 먼저 보여 준다. 선생님이 «예»라고 답한 뒤 셋째 줄을 **한 번만** 실행한다. 셋째 줄은 새 품의를 채워 저장하고 기안기의 [결재올림]까지 진행하므로 이미 저장된 건에는 다시 실행하지 않는다.
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 edufine_punui.py 채우기 품의.json
-.\.venv\Scripts\python.exe -X utf8 edufine_punui.py 채우기 품의.json --저장
-.\.venv\Scripts\python.exe -X utf8 edufine_punui.py 채우기 품의.json --저장 --결재요청
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_punui.py 채우기 품의.json 2>&1
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_punui.py 채우기 품의.json --저장 2>&1
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_punui.py 채우기 품의.json --저장 --결재요청 2>&1
 ```
 
-마지막 `RESULT_JSON`과 에듀파인 목록에서 결과를 확인한다. 결과가 불명확하면 같은 명령을 재실행하기 전에 목록을 조회한다. 이미 저장한 품의의 결재요청은 선생님이 해당 건을 열어 직접 처리하도록 안내한다.
+마지막 `RESULT_JSON`과 에듀파인 목록에서 결과를 확인한다. 결과가 불명확하면 같은 명령을 다시 실행하지 않는다. 아래 명령으로 최근 1건을 읽어 대상 건의 저장·결재 상태를 확인한다. 대상 건이 확인되지 않으면 에듀파인 목록에서 직접 상태를 확인할 때까지 멈춘다.
+
+```powershell
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_punui.py 읽기 --건수 1 2>&1
+```
+
+이미 저장한 품의의 결재요청은 선생님이 해당 건을 열어 직접 처리하도록 안내한다.
 
 ## 꼭 지킬 것
 

@@ -5,18 +5,26 @@ description: "에듀파인 물품검수 요청을 조회하고 확인받은 건�
 
 # 물품검수
 
+실행 전 선생님께 평소 크롬에서 업무포털을 로그아웃하고 에듀파인 즐겨찾기에 `검사검수요청목록`이 있는지 확인하도록 안내한다. 자동으로 열린 창은 실행 중에 건드리지 않는다.
+
 작업 폴더에서 먼저 조회한다. 기본 범위는 올해 1월 1일부터이며, 필요하면 `--from YYYY-MM-DD`로 바꾼다. `--only`를 쓰면 해당 계약번호 한 건에 한정한다.
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 edufine_inspect.py
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_inspect.py 2>&1
+```
+
+EVPN이면 조회와 등록 모두 다음 예시처럼 감싼다. 실행 출력은 변수에 받아 그대로 내보내지 않고 결과의 건수와 상태만 보고한다.
+
+```powershell
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 run_vpn.py --minutes 8 -- python edufine_inspect.py 2>&1
 ```
 
 `RESULT_JSON`의 대기 건에서 개인정보를 가려 계약, 요청일, 완료요구일과 등록할 검사검수일을 확인한다. 검사검수일 기본값은 오늘이며, 날짜를 지정하려면 `--date YYYY-MM-DD`를 붙인다.
 
-등록할 대상을 먼저 보여 주고 선생님의 «예»를 받는다. 표시한 계약만 처리할 수 있게 승인받은 계약번호로 아래 명령을 실행한다. 조회 시작일을 바꿨다면 같은 범위를 유지한다.
+등록 전에 선생님께 해당 계약의 물품을 실제로 받았는지, 학교에서 검수조서를 별도로 결재에 올리는지 확인한다. `--go`는 «결재요청 없이 검사검수완료»로 처리하므로 별도 결재가 필요하거나 답이 불명확하면 실행하지 않는다. 물품 수령과 별도 결재 없이 처리할 수 있음이 확인되면 등록할 계약과 검사검수일을 먼저 보여 주고 선생님의 «예»를 받는다. 표시한 계약만 처리할 수 있게 승인받은 계약번호로 아래 명령을 실행한다. 조회 시작일을 바꿨다면 같은 `--from` 범위를 유지하고, 확인받은 날짜가 오늘과 다르면 같은 `--date`를 붙인다.
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 edufine_inspect.py --only "<계약번호>" --go
+$workOutput = & .\.venv\Scripts\python.exe -X utf8 edufine_inspect.py --only "<계약번호>" --go 2>&1
 ```
 
 `RESULT_JSON`의 처리 건과 성공 여부를 확인하고 다시 조회해 검증한다. 오류 또는 결과 불명확 시 대상 상태를 먼저 확인한다.

@@ -1,4 +1,4 @@
 구글 캘린더·드라이브·시트·문서를 안티그래비티와 연결하고, 공문을 A4 포스터로 만들어 층별 드라이브에 올리는 플러그인입니다.
 켜는 말: `/기능 구글` (또는 «구글 연결해 줘», «포스터 만들어 줘»).
-준비물: 본인 구글 계정, 구글 클라우드 열쇠(`oauth_client.json`), 포스터용 설정 파일(`%LOCALAPPDATA%\neis-automation\poster_drive.json`).
-구글 시트·문서 MCP 설정(`mcp_config.json`)의 서버 명령과 경로는 초안입니다. (실측 후 확정)
+준비물: 본인 구글 계정, 구글 클라우드 열쇠(`oauth_client.json`), 포스터용 설정 파일(`$env:LOCALAPPDATA\neis-automation\poster_drive.json`).
+구글 시트·문서 MCP는 아직 준비 중(실측 후 확정)입니다. `mcp_config.draft.json`은 참고용으로, 이 플러그인에서 자동으로 시작하지 않습니다. 서버 명령, 실행 경로와 OAuth 형식은 실측 후 확정합니다.

@@ -18,7 +18,7 @@ description: 학생 출결을 구글 캘린더에 등록한다. "결석 처리�
 | `미인정결석` `미인정지각` `미인정조퇴` | 사유 없음 |
 | `출석인정결석` `출석인정지각` `출석인정조퇴` | 현장체험학습·공결 등 |
 
-출결 MCP는 설정 마법사가 연결한 계정의 출결 캘린더 이름으로 대상을 찾는다. 다른 캘린더에 입력하면 `main.py`의 처리 대상에 포함되지 않는다.
+출결 MCP는 [플러그인 안내](../../README.md)에 따라 작업 폴더의 절대 경로로 먼저 등록한다. 출결 MCP는 설정 마법사가 연결한 계정의 출결 캘린더 이름으로 대상을 찾는다. 다른 캘린더에 입력하면 `main.py`의 처리 대상에 포함되지 않는다.
 
 ---
 
@@ -124,7 +124,7 @@ description: 학생 출결을 구글 캘린더에 등록한다. "결석 처리�
 
 1. **`.gitignore`** — `git check-ignore -v 우리반명단.txt` 에 줄이 나오면 통과.
    안 나오면(예전에 받은 도구) `.git/info/exclude` 맨 끝에 `우리반명단.txt` 한 줄을 넣는다 — 이 파일은 내 컴퓨터에만 있고 업데이트와 부딪히지 않는다
-2. **커밋 막는 장치** — `.git/hooks/pre-commit` 이 없으면 아래 내용으로 만든다(**줄바꿈은 LF**, 윈도우에서도 Git이 알아서 돌린다).
+2. **커밋 막는 장치** — `.git/hooks/pre-commit` 이 없으면 아래 내용으로 만든다(**줄바꿈은 LF**). 아래 블록은 훅 파일에 저장할 내용이며 Git 내장 sh가 실행한다.
    `git add -f` 로 억지로 넣어도 커밋 단계에서 멈춘다
    ```sh
    #!/bin/sh
@@ -137,11 +137,15 @@ description: 학생 출결을 구글 캘린더에 등록한다. "결석 처리�
    fi
    ```
    이미 pre-commit 이 있으면 덮어쓰지 말고 선생님께 알린다
-3. **눈으로 확인** — `git -c core.quotepath=false status --short` 에 `우리반명단.txt` 가 **안 나오고**,
-   `git -c core.quotepath=false ls-files | grep 우리반명단` 이 **0건**이어야 한다.
+3. **눈으로 확인** — Windows PowerShell에서 아래 명령을 실행한다. 상태에 `우리반명단.txt`가 **안 나오고**, 이름 검색은 **0건**이어야 한다.
+   ```powershell
+   [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+   git -c core.quotepath=false status --short
+   git -c core.quotepath=false ls-files | Select-String -SimpleMatch '우리반명단'
+   ```
    ls-files 에 나오면(이미 올라간 적 있음) 추적 중임을 선생님께 알리고 «예»를 받은 뒤 `git rm --cached 우리반명단.txt`로 추적에서 뺀다. 원격 게시 여부는 확인된 경우에만 알린다
 
-⚠️ `core.quotepath=false` 를 빼면 한글 파일명이 `\354\232…` 로 바뀌어 grep 이 늘 0건이 된다 — 확인한 셈이 안 된다.
+⚠️ `core.quotepath=false` 를 빼면 한글 파일명이 `\354\232…` 로 바뀌어 PowerShell 이름 검색에서 놓칠 수 있다 — 확인한 셈이 안 된다.
 
 **학년이 끝나면:** «우리반명단.txt 지워줘» → 대상 파일을 보여 주고 «예»를 받은 뒤 지운다. 새 학년 명단은 같은 방법으로 다시 만든다.
 

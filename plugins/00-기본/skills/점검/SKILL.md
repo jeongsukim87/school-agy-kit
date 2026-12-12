@@ -10,10 +10,14 @@ description: "/점검 · ‹뭐가 되고 뭐가 안 돼?›·‹점검해 줘�
 3. ⬜, 🔑 또는 ⚠️가 나온 칸마다 아래에서 맞는 장과 선생님이 할 말 또는 직접 할 일을 한 줄로 붙인다.
 4. ❔ 확인 못 함은 확인 명령의 실패, 시간 초과 또는 예상 밖 출력 등으로 상태를 판정할 수 없었다는 뜻이다. «안티 안에서는 확인이 막힐 수 있어요. 바깥 PowerShell 에서 점검.ps1 을 직접 돌려 보세요.»
 
-안티 밖에서 Windows PowerShell을 열고 작업 폴더(바탕화면의 obsidian)에서 해당하는 한 줄을 실행한다.
+시작 메뉴에서 **Windows PowerShell**을 검색해 열고, 바탕화면의 `obsidian`이 작업 폴더라면 아래 두 줄을 차례로 실행한다. 다른 작업 폴더를 쓰면 첫 줄의 위치를 바꾼다.
 
-- 작업 폴더에 키트 원본이 있을 때는 `& ".\안티그래비티연수\school-agy-kit\plugins\00-기본\skills\점검\점검.ps1" -Root (Get-Location).Path`
-- 키트 플러그인이 설치되어 있을 때는 `& "$env:USERPROFILE\.gemini\config\plugins\school-basic\skills\점검\점검.ps1" -Root (Get-Location).Path`
+```powershell
+Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\obsidian"
+& "$env:USERPROFILE\.gemini\config\plugins\school-basic\skills\점검\점검.ps1" -Root (Get-Location).Path
+```
+
+설치 전이라면 둘째 줄의 스크립트 경로를 키트를 받은 폴더 아래의 `plugins\00-기본\skills\점검\점검.ps1` 전체 경로로 바꾼다.
 
 | 항목 | 이어서 할 일 |
 |---|---|

@@ -5,13 +5,13 @@ description: 나이스·에듀파인 바로가기 위젯(widget/)과 AI 사용�
 
 # 위젯설치 — 바로가기 위젯과 사용량 위젯
 
+**AI 사용량 위젯의 안티그래비티용 설치·자동 판정은 아직 준비 중(실측 후 확정).** 안티판 판정은 `agy usage --json` 기준, 실측 후 확정. 나이스·에듀파인 바로가기 위젯은 아래 절차를 따른다.
+
 ## 1. 환경과 파일 확인
 
 1. Windows PC인지 확인한다. 맥·리눅스 환경이면 «해당 없음»으로 안내한다.
-2. 작업 폴더에 아래 파일이 있는지 확인한다.
-   - 바로가기 위젯: `widget\install.ps1`, `widget\바로가기위젯.pyw`, `widget\바로가기_설정.py`, `widget\바로가기_설정창.pyw`, `widget\open_widget.cmd`
-   - 사용량 위젯: `usage-widget.ps1`, `usage-widget-start.vbs`, `ai-pick.ps1`
-3. `.venv\Scripts\python.exe`가 없으면 먼저 작업 폴더에서 `.\setup.ps1`을 실행해 파이썬 가상환경을 준비한다.
+2. 작업 폴더에서 `widget\바로가기위젯.pyw`, `widget\바로가기_설정.py`, `widget\바로가기_설정창.pyw`, `widget\open_widget.cmd`를 확인한다.
+3. 가상환경의 `python.exe`와 `pythonw.exe`가 있고 의존성을 읽을 수 있으면 설치를 반복하지 않는다. 준비가 필요할 때만 선생님께 시작 메뉴에서 **Windows PowerShell**을 직접 열고 작업 폴더로 이동한 뒤 `.\setup.ps1`을 실행하도록 안내한다. `widget\install.ps1`은 준비 작업을 다시 실행하고 실패 시 입력을 기다리므로 에이전트 실행에 사용하지 않는다.
 
 ## 2. 나이스·에듀파인 바로가기 위젯 설치
 
@@ -19,51 +19,43 @@ description: 나이스·에듀파인 바로가기 위젯(widget/)과 AI 사용�
 
 1. 설정이 이미 있는지 가려서 확인한다:
    ```powershell
-   .\.venv\Scripts\python.exe -X utf8 show_config.py
+   $widgetConfig = & .\.venv\Scripts\python.exe -X utf8 show_config.py 2>&1
    ```
 2. 설정이 없거나 바로가기를 새로 만들어야 하면, 선생님이 직접 지역·인증서 이름·인증서 암호·출근/퇴근 시각·연락처를 입력하도록 설정 창을 연다.
-   - 마우스 설정 창(처음 설치): 작업 폴더에서 `.\widget\install.ps1` 실행
-   - 터미널 설정 + 바탕화면·시작 프로그램 바로가기 생성:
+   - 설정 창에서만 입력하도록 안내한다. 터미널용 `바로가기_설정.py`는 입력을 기다리고 연락처를 그대로 표시하므로 실행하지 않는다.
+   - 바로가기 생성으로 바탕화면과 시작 프로그램이 바뀐다는 점을 미리 보여 주고 «예»를 받는다. 작업 폴더에서 설정 창을 연다.
+
      ```powershell
-     .\.venv\Scripts\python.exe -X utf8 widget\바로가기_설정.py
+     $widgetFolder = Join-Path (Get-Location).Path 'widget'
+     $settingsWindow = Join-Path $widgetFolder '바로가기_설정창.pyw'
+     $windowPython = Join-Path (Get-Location).Path '.venv\Scripts\pythonw.exe'
+     Start-Process -FilePath $windowPython -ArgumentList ('"' + $settingsWindow + '"') -WorkingDirectory $widgetFolder
      ```
    - 저장을 마치면 `make_shortcuts()`가 바탕화면과 시작 프로그램(`Startup`) 폴더에 **`나이스 에듀파인 바로가기.lnk`**를 자동으로 만든다.
 3. 설정이 이미 있고 위젯만 바로 띄우려면 탐색기를 거쳐 실행한다:
    ```powershell
-   Start-Process explorer.exe -ArgumentList "<작업 폴더 전체 경로>\widget\open_widget.cmd"
+   $launcher = Join-Path (Get-Location).Path 'widget\open_widget.cmd'
+   Start-Process -FilePath explorer.exe -ArgumentList ('"' + $launcher + '"')
    ```
 4. **주의**: 바로가기 위젯은 **학교망(랜선 업무망)** 기준이며 EVPN을 자동으로 켜 주지 않는다.
 
-## 3. AI 사용량 위젯 설치 및 시작 프로그램 등록
+## 3. AI 사용량 확인
 
-안티그래비티(PC 안의 안티그래비티 데몬)와 코덱스(ChatGPT) 남은 한도를 바탕화면에 표시한다.
+작업 폴더의 기존 `usage-widget.ps1`은 안티그래비티용 판정 기준과 화면 구성이 확정되기 전 버전이다. 그 위젯과 추천값에 의존하거나 시작 프로그램에 등록하지 않는다.
 
-1. **창 없이 바로 띄우기**:
-   ```powershell
-   Start-Process explorer.exe -ArgumentList "<작업 폴더 전체 경로>\usage-widget-start.vbs"
-   ```
-   (`usage-widget-start.vbs`가 검은 파워셸 창 없이 `usage-widget.ps1`을 실행한다.)
-2. **시작 프로그램 등록** (컴퓨터를 켤 때 자동 실행 — 등록 전 대상 경로를 보여 주고 선생님이 «예»라고 답한 뒤 실행):
-   - 시작 프로그램 폴더(`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`)에 `AI 사용량 위젯.lnk` 바로가기를 만든다.
-   - 대상: `wscript.exe` / 인자: `"<작업 폴더 전체 경로>\usage-widget-start.vbs"` / 작업 폴더: `<작업 폴더 전체 경로>`.
-   ```powershell
-   $startup = [Environment]::GetFolderPath('Startup')
-   $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $startup 'AI 사용량 위젯.lnk'))
-   $s.TargetPath = 'wscript.exe'
-   $s.Arguments = '"<작업 폴더 전체 경로>\usage-widget-start.vbs"'
-   $s.WorkingDirectory = '<작업 폴더 전체 경로>'
-   $s.Save()
-   ```
-3. **선생님 차례(계정 연결)**: 코덱스 한도 표시가 필요하면 위젯 오른쪽 클릭 메뉴에서 선생님이 직접 로그인한다. 안티그래비티 한도는 안티그래비티가 켜져 있을 때 읽힌다.
-4. 안티그래비티·코덱스 전용 배포판 화면 정리와 `agy usage --json` 직접 연동은 **(실측 후 확정)**.
+안티그래비티 사용량을 확인할 때는 아래 명령의 출력을 변수에 받고, 계정 정보가 빠진 한도·갱신 시각만 보고한다. 이 PC의 `agy` 1.5.29에서는 JSON 응답을 받지 못했다. 명령이 지원되지 않거나 값을 해석할 수 없으면 «확인 안 됨»으로 표시한다. 코덱스 한도는 선생님이 코덱스 사용량 화면에서 직접 확인한다.
+
+```powershell
+$usageOutput = & "$env:USERPROFILE\.gemini\bin\agy.exe" usage --json 2>$null
+```
 
 ## 4. 시간표·출결 달력 위젯
 
-- 출결 확장판(`widget\바로가기위젯_출결.pyw`) 연동과 시간표 단독 위젯 설치 절차는 저장소에 별도 설치 스크립트가 없어 추후 정리한다. **(실측 후 확정)**
+시간표·출결 달력 위젯의 설치 절차는 아직 준비 중(실측 후 확정)이다.
 
 ## 5. 설치 확인
 
-1. 시작 프로그램 폴더(`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`)에 만든 `.lnk` 파일이 실제로 생겼는지 확인하고 파일 존재 여부로 보고한다.
+1. 시작 프로그램 폴더(`$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup`)에 만든 `.lnk` 파일이 실제로 생겼는지 확인하고 파일 존재 여부로 보고한다.
 2. 바탕화면에 위젯 창이 떴는지 선생님께 확인을 요청한다.
 3. 설정 확인 시 `show_config.py` 결과에서 연락처·인증서 이름 값은 다시 출력하지 않고 «설정됨 / 설정 안 됨»으로만 안내한다.
 

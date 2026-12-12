@@ -5,6 +5,8 @@ description: 한 장짜리 HTML 수업 도구(시계·타자 연습·활동 페�
 
 # 수업도구배포 — 깃허브 Pages로 학생용 주소 만들기
 
+**Pages 자동 활성화는 아직 준비 중(실측 후 확정).** 아래 절차에서는 선생님 확인 후 저장소를 올리고 브라우저 설정으로 Pages를 켠다.
+
 ## 1. 공개 배포 원칙 (가장 중요)
 
 - **깃허브 Pages는 누구나 볼 수 있는 공개(Public) 웹 주소**로 열린다.
@@ -14,13 +16,15 @@ description: 한 장짜리 HTML 수업 도구(시계·타자 연습·활동 페�
 
 1. 배포 폴더 맨 위에 진입 파일 `index.html`이 있는지 확인한다(한 장짜리 HTML 또는 정적 파일).
 2. 코드와 텍스트 안에 **학생 실명·학번·사진·연락처·인증서 이름·학교 내부 자료·API 열쇠**가 한 글자도 없는지 먼저 점검한다.
-3. Git Bash에서 커밋 전 개인정보 검사 세 줄을 실행한다:
-   ```bash
-   git config core.quotepath false
-   git status -uall
-   git ls-files | grep -Ei "token|credential|secret|\.env|출결|명렬|학생|명단|\.csv|\.xlsx"
+3. Git 초기화 전에도 아래 PowerShell 명령으로 배포 폴더의 파일 이름을 점검한다. 경로 전체는 출력하지 않는다.
+
+   ```powershell
+   Get-ChildItem -LiteralPath . -Recurse -File -Force |
+       Select-Object -ExpandProperty Name |
+       Select-String -Pattern 'token|credential|secret|\.env|출결|명렬|학생|명단|\.csv$|\.xlsx$'
    ```
-   걸린 파일이 있으면 즉시 멈추고 파일 이름만 알린다.
+
+   걸린 파일이 있으면 즉시 멈추고 파일 이름만 알린다. 공개할 파일만 목록에 넣고, 각 파일의 내용과 `index.html`에서 불러오는 이미지·스크립트 등도 확인한다.
 
 ## 3. 선생님 확인 (미리 보기)
 
@@ -33,11 +37,30 @@ description: 한 장짜리 HTML 수업 도구(시계·타자 연습·활동 페�
 ## 4. 깃허브 저장소 올리기와 Pages 켜기
 
 1. 로그인 확인: `gh auth status` (로그인이 안 되어 있으면 `깃허브연결` 스킬로 선생님이 먼저 로그인한다).
-2. 수업 도구 전용 폴더에서 초기화·커밋 후 저장소 생성 및 푸시:
+2. 승인받은 수업 도구 전용 새 폴더에서 Git을 초기화한다. 현재 폴더나 상위 폴더가 기존 Git 저장소에 속해 있으면 멈추고, 독립된 새 폴더에서 미리 보기부터 다시 진행한다.
+
    ```powershell
-   gh repo create <저장소이름> --public --source=. --remote=origin --push
+   git init -b main
    ```
-3. **깃허브 Pages 켜기**:
+
+3. 다음은 `index.html`만 올리는 예시다. 승인받은 정적 파일이 더 있으면 각 경로를 `git add --` 뒤에 따로 지정한다. 각 명령이 성공했을 때만 다음 단계로 넘어간다.
+
+   ```powershell
+   git add -- index.html
+   git -c core.quotepath=false diff --cached --name-only
+   ```
+
+   스테이징 목록이 승인받은 목록과 정확히 일치하고 개인정보 검사 결과가 깨끗할 때 커밋한다. 커밋이 성공했는지 확인하고, `'class-tool-example'`를 승인받은 실제 저장소 이름으로 바꿔 공개 저장소를 만든다.
+
+   ```powershell
+   git commit -m "수업 도구 첫 배포"
+   ```
+
+   ```powershell
+   $repoName = 'class-tool-example'
+   gh repo create $repoName --public --source=. --remote=origin --push
+   ```
+4. **깃허브 Pages 켜기**:
    - 웹 브라우저 안내: 해당 저장소 → **Settings(설정)** → 왼쪽 **Pages** → **Build and deployment**에서 **Deploy from a branch** 선택 → 브랜치 `main`, 폴더 `/ (root)` → **[Save]**.
    - `gh api`를 이용한 Pages 자동 활성화 명령 세부 옵션은 **(실측 후 확정)**.
 

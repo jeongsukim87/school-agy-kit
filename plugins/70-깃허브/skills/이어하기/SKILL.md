@@ -26,7 +26,7 @@ description: 컴퓨터 두 대 이상에서 작업 폴더를 안전하게 이어
 2. **안 올린 수정 확인**: `git status --short`
    - 수정된 파일이 있으면 마음대로 지우거나 `stash` 하지 않고, «이 컴퓨터에 아직 안 올린 수정이 N개 있어요. 먼저 올릴까요?»라고 묻는다.
 3. **내 저장소에서 받기**:
-   ```bash
+   ```powershell
    git fetch mine
    git pull --ff-only mine main
    ```
@@ -48,13 +48,13 @@ description: 컴퓨터 두 대 이상에서 작업 폴더를 안전하게 이어
      ```
    - 컴퓨터는 **«학교 컴퓨터» · «집 컴퓨터» 같은 별명**으로 적는다(Windows `COMPUTERNAME`에는 교사 실명이 들어 있을 수 있으므로 쓰지 않는다).
    - 학생 이름·번호·연락처·인증서 이름·학교 이름·비밀번호는 한 글자도 적지 않고 «출결 4건 입력»처럼 건수로만 적는다.
-2. **커밋 전 개인정보 검사 세 줄** (Git Bash 기준):
-   ```bash
+2. **커밋 전 개인정보 검사 세 줄** (Windows PowerShell 5.1):
+   ```powershell
    git config core.quotepath false
    git status -uall
-   git ls-files | grep -Ei "token|credential|secret|\.env|출결|명렬|학생|명단|\.csv|\.xlsx"
+   git ls-files --cached --others --exclude-standard | Select-String -Pattern "token|credential|secret|\.env|출결|명렬|학생|명단|우리학교_|작업기록|품의\.json|나의결재선\.json|\.csv$|\.xlsx$"
    ```
-   - 걸린 파일이 있으면 **즉시 멈추고 파일 이름만 알린다.**
+   - 키트 원본과 대조해 기존 스킬·안내서임을 확인한 경로(`.claude/skills/출결등록/SKILL.md`, `docs/지시서/1_나이스-학생출결.md` 등)는 이름 일치만으로 차단하지 않는다. 수정된 내용은 개인정보를 따로 점검한다. 그 밖에 학생 자료·명단·설정·열쇠 파일이 걸리거나 용도가 불명확하면 **즉시 멈추고 해당 파일 이름만 알린다.**
    - 이번에 새로 올라갈 파일(`git status --short`)을 하나씩 점검해 학생 이름·연락처·열쇠 파일이 없는지 본다.
 3. **미리 보기와 확인**: 올라갈 **파일 이름 목록**과 대상 원격(`mine` 비공개 저장소)을 보여 주고(파일 안의 개인정보 값은 출력하지 않음), 선생님이 **«예»**라고 답한 뒤에만 다음 단계로 간다.
 4. **커밋 이름표 확인**: `git config user.name`이 비어 있으면 이 폴더에만 `<깃허브아이디>` / `<깃허브아이디>@users.noreply.github.com`으로 설정한다(실제 이메일을 묻거나 넣지 않는다).

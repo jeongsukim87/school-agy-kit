@@ -5,6 +5,8 @@ description: 한글(HWP) MCP 연결 상태를 확인하고 준비·시험 순서
 
 # 한글연결 — 한글(HWP) MCP 연결과 확인
 
+**아직 준비 중(실측 후 확정).** 한글 MCP 서버·설치 명령·읽기 도구를 확정할 때까지는 설치나 문서 조작 없이 환경과 현재 연결 목록만 확인한다.
+
 ## 1. 환경 확인
 
 1. Windows PC인지 확인한다. 맥이나 리눅스 환경이면 한컴오피스 한글 연동이 «해당 없음»이라고 안내한다.
@@ -13,13 +15,13 @@ description: 한글(HWP) MCP 연결 상태를 확인하고 준비·시험 순서
    ```powershell
    agy mcp list
    ```
-   (`agy`가 `PATH`에 없으면 `%USERPROFILE%\.gemini\bin\agy.exe`로 실행한다.)
+   (`agy`가 `PATH`에 없으면 `& "$env:USERPROFILE\.gemini\bin\agy.exe" mcp list`로 실행한다.)
 
 ## 2. 한글 MCP 서버 연결
 
 - 사용할 한글 MCP 서버 패키지 이름, 설치 명령, `mcp_config.json` 항목은 현재 키트 저장소에 확정된 설정이 없다. **(실측 후 확정)**
 - 실측 전에는 서버 명령이나 패키지 이름을 지어내지 않고, «한글 MCP 연결 정보는 실측 후 확정 예정»이라고 솔직하게 안내한다.
-- 실측으로 서버가 확정되면 `agy mcp add` 또는 이 플러그인의 `mcp_config.json`에 등록한 뒤 안티그래비티를 다시 시작해 `agy mcp list`로 확인한다.
+- 서버와 등록 방법을 실측으로 확정하면 안티그래비티를 다시 시작해 `agy mcp list`로 연결 상태부터 확인한다.
 
 ## 3. 읽기 시험
 
