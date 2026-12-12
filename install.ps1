@@ -46,6 +46,23 @@ function Invoke-InstallCommand {
     }
 }
 
+function Show-InstallCommandFailure {
+    param([pscustomobject]$Result)
+
+    Write-Host "자식 프로세스 종료 코드 $($Result.ExitCode) · 출력 마지막 20줄" -ForegroundColor Yellow
+    $lines = ($Result.Output -join [Environment]::NewLine) -split '\r\n|\r|\n'
+    foreach ($line in ($lines | Select-Object -Last 20)) {
+        $safe = $line -replace '(?i)(\b(?:bearer|basic)\s+)\S+', '$1***'
+        $safe = $safe -replace '(?i)((?:\b[\w.-]*token|\b[\w.-]*api[-_ ]?key|\b[\w.-]*secret)["'']?(?:\s*[:=]\s*|\s+))(?:"[^"]*"|''[^'']*''|[^\s,;&"''<>]+)', '$1***'
+        $safe = $safe -replace '(?i)(https?://)[^/\s@]+@', '$1[***]'
+        $safe = $safe -replace '(?i)\b(?:gh[pousr]_[\w]+|github_pat_[\w]+|sk-[\w-]+|AIza[\w-]+|xox[baprs]-[\w-]+|ya29\.[\w-]+|eyJ[\w-]+\.[\w-]+\.[\w-]*)', '***'
+        $safe = $safe -replace '(?i)[\w.!#$%&''*+/=?^_{|}~-]+@[\w-]+(?:\.[\w-]+)+', '***'
+        $safe = $safe -replace '(?<![\w.])(?:\+?82[\s.-]*(?:\(0\)\s*\d{1,2}|\(0?\d{1,2}\)|0?\d{1,2})[\s.-]*|\(?0\d{1,2}\)?[\s.-]*|\+\d{1,3}[\s.-]+(?:\(\d{1,4}\)|\d{1,4})[\s.-]+|\(\d{3}\)[\s.-]*|\d{3}[\s.-]+)\d{3,4}[\s.-]*\d{4}(?![\w.])', '***'
+        Write-Host $safe
+    }
+}
+
+
 function Get-MissingWorkFiles {
     param([string]$Folder)
 
@@ -59,6 +76,7 @@ function Get-MissingWorkFiles {
 function Read-InstalledPlugins {
     $result = Invoke-InstallCommand $agyCommand.Source @('plugin', 'list', '--json')
     if ($result.ExitCode -ne 0) {
+        Show-InstallCommandFailure $result
         throw '설치된 플러그인 목록을 읽을 수 없습니다.'
     }
 
@@ -68,6 +86,14 @@ function Read-InstalledPlugins {
     }
     ConvertFrom-Json -InputObject $json -ErrorAction Stop
 }
+
+$git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue
+$agyCommand = Get-Command agy -CommandType Application,ExternalScript -ErrorAction SilentlyContinue
+$gitStatus = if ($git) { '찾음' } else { '이 창에서 찾지 못함' }
+$agyStatus = if ($agyCommand) { '찾음' } else { '이 창에서 찾지 못함' }
+$checkStep = if ($PrepareOnly) { '[시작]' } else { '[1/4]' }
+Write-Host "$checkStep 명령 확인 · Git: $gitStatus / agy: $agyStatus"
+
 
 if (-not $PrepareOnly) {
     # 선택 번호와 모든 매니페스트를 설치 상태를 바꾸기 전에 확인합니다.
@@ -155,17 +181,13 @@ if ($PSBoundParameters.ContainsKey('WorkRoot')) {
 }
 
 if (-not $PrepareOnly) {
-    Write-Host '[1/4] 안티그래비티 명령(agy)을 확인합니다.'
-    $agyCommand = Get-Command agy -CommandType Application,ExternalScript -ErrorAction SilentlyContinue
     if (-not $agyCommand) {
-        Write-Warning '이 PowerShell 창에서 agy를 찾지 못했습니다.'
-        Write-Host '안티그래비티 터미널에서 agy install을 실행하세요. 새 PowerShell 창을 열고 설치를 다시 실행하세요.'
         $agyPath = Join-Path $env:USERPROFILE '.gemini\bin\agy.exe'
         if (Test-Path -LiteralPath $agyPath -PathType Leaf) {
             Write-Host '이 PowerShell에서 등록하려면 다음 명령을 복사해 실행하세요.'
             Write-Host '& (Join-Path $env:USERPROFILE ".gemini\bin\agy.exe") install'
         }
-        Stop-Installation 'agy를 등록한 뒤 다시 실행해 주세요. 작업 폴더와 파이썬만 준비하려면 -PrepareOnly를 붙여 실행하세요.'
+        Stop-Installation '안티그래비티 터미널에서 agy install을 실행하고, 새 PowerShell에서 agy --version을 확인한 뒤 다시 실행하세요.'
     }
 }
 
@@ -181,7 +203,6 @@ if (Test-Path -LiteralPath $WorkRoot) {
     if ([string]::IsNullOrWhiteSpace($WorkRepoUrl)) {
         Stop-Installation '강사가 알려 준 업무 코드 저장소 주소를 -WorkRepoUrl에 넣어 주세요.'
     }
-    $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue
     if (-not $git) {
         Stop-Installation 'Git을 설치하고 새 PowerShell 창에서 다시 실행해 주세요.'
     }
@@ -200,6 +221,7 @@ if (Test-Path -LiteralPath $WorkRoot) {
         $stageCreated = $true
         $clone = Invoke-InstallCommand $git.Source @('clone', '--', $WorkRepoUrl, $stage)
         if ($clone.ExitCode -ne 0) {
+            Show-InstallCommandFailure $clone
             $diagnostic = $clone.Output -join [Environment]::NewLine
             if ($diagnostic -match '(?im)(?:connect|connection|port)[^\r\n]*\b443\b|\b443\b[^\r\n]*(?:connect|timed out|refused)') {
                 $workError = '작업 폴더를 받지 못했습니다. 인터넷 연결 확인 후 다시 실행해 주세요. 학교망에서는 GitHub 접속이 되는지도 확인해 주세요.'
@@ -233,7 +255,15 @@ $setupPath = Join-Path $WorkRoot 'setup.ps1'
 $windowsPowerShell = Join-Path $PSHOME 'powershell.exe'
 $setup = Invoke-InstallCommand $windowsPowerShell @('-NoProfile', '-File', $setupPath, '-Widget')
 if ($setup.ExitCode -ne 0) {
-    Stop-Installation '파이썬 또는 필요한 부품을 설치하지 못했습니다. 인터넷 연결과 파이썬 설치 상태를 확인하고 다시 실행해 주세요.'
+    Show-InstallCommandFailure $setup
+    $detail = $setup.Output -join [Environment]::NewLine
+    $nextStep = switch -Regex ($detail) {
+        '파이썬을 자동으로 깔지 못했습니다' { 'Python 3.10 이상을 설치하고 새 PowerShell에서 설치를 다시 실행하세요.'; break }
+        '\.venv 폴더가 너무 낮은 파이썬|가상환경 만들기 에 실패' { '작업 폴더의 쓰기 권한을 확인하고 .venv가 있으면 이름을 바꾼 뒤 설치를 다시 실행하세요.'; break }
+        '패키지 설치 에 실패|브라우저 제어 도구 설치 에 실패' { '인터넷 연결과 패키지·Chromium 다운로드 접근이 가능한지 확인한 뒤 설치를 다시 실행하세요.'; break }
+        default { '위 출력에서 처음 실패한 단계를 확인해 해결한 뒤 설치를 다시 실행하세요.' }
+    }
+    Stop-Installation $nextStep
 }
 
 if ($PrepareOnly) {
@@ -256,6 +286,9 @@ if ($installedPlugins | Where-Object { $pluginNames.ContainsKey([string]$_.name)
         if ($helpText -match '(?im)^\s*(?:-\w,\s*)?(--replace|--force)(?:[ \t]+)[^\r\n]*(?:replace|overwrite|reinstall)[^\r\n]*(?:existing|installed|plugin)') {
             $replaceFlag = $Matches[1]
         }
+    } else {
+        Show-InstallCommandFailure $installHelp
+        Write-Host '기존 버전을 백업한 뒤 기본 재설치 절차를 진행합니다.'
     }
 }
 
@@ -271,6 +304,7 @@ foreach ($plan in $pluginPlans) {
         Write-Host "$($plugin.Name) 플러그인을 설치합니다."
         $result = Invoke-InstallCommand $agyCommand.Source $installArguments
         if ($result.ExitCode -ne 0) {
+            Show-InstallCommandFailure $result
             Stop-Installation "$($plugin.Name) 설치를 완료하지 못했습니다. 안티그래비티를 확인한 뒤 다시 실행해 주세요."
         }
         continue
@@ -303,7 +337,8 @@ foreach ($plan in $pluginPlans) {
     } else {
         $removed = Invoke-InstallCommand $agyCommand.Source @('plugin', 'uninstall', $installedName)
         if ($removed.ExitCode -ne 0) {
-            Stop-Installation "$($plugin.Name)의 기존 버전을 제거하지 못했습니다. 백업은 $backupLabel 에 있습니다."
+            Show-InstallCommandFailure $removed
+            Stop-Installation "$($plugin.Name)의 기존 버전을 제거하지 못했습니다. 파일 탐색기에서 $backupLabel 백업을 확인해 주세요."
         }
     }
 
@@ -313,6 +348,7 @@ foreach ($plan in $pluginPlans) {
         continue
     }
 
+    Show-InstallCommandFailure $result
     Write-Warning "$($plugin.Name) 재설치에 실패해 기존 버전을 복구합니다."
     try {
         # 설치 도중 등록된 항목이 있으면 정리한 뒤 백업한 버전을 다시 등록합니다.
@@ -321,11 +357,13 @@ foreach ($plan in $pluginPlans) {
             $currentName = Split-Path -Path $current.path -Leaf
             $removed = Invoke-InstallCommand $agyCommand.Source @('plugin', 'uninstall', $currentName)
             if ($removed.ExitCode -ne 0) {
+                Show-InstallCommandFailure $removed
                 throw '설치 중 등록된 항목을 제거할 수 없습니다.'
             }
         }
         $restored = Invoke-InstallCommand $agyCommand.Source @('plugin', 'install', $backupPath)
         if ($restored.ExitCode -ne 0) {
+            Show-InstallCommandFailure $restored
             throw '백업한 버전을 설치할 수 없습니다.'
         }
     } catch {
@@ -335,5 +373,5 @@ foreach ($plan in $pluginPlans) {
     Stop-Installation "$($plugin.Name) 재설치에 실패했지만 기존 버전을 복구했습니다."
 }
 
-Write-Host "안티그래비티에서 작업 폴더를 열고 /점검을 입력해 보세요. ($workLabel)"
+Write-Host "안티그래비티에서 작업 폴더를 열고 앱을 재시작한 다음 /점검을 입력해 보세요. ($workLabel)"
 Write-Host '인증서 선택, 코덱스·깃허브 로그인, 구글 동의는 해당 기능을 처음 쓸 때 선생님이 직접 진행하세요.'

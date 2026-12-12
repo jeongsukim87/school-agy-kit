@@ -203,12 +203,16 @@ Write-Check '코덱스' {
     return "$unknownStatus | 로그인 상태를 확인하지 못했습니다."
 }
 Write-Check 'agy' {
+    $script:agy = Find-Tool 'agy'
+    if ($agy) { return '✅ 됨 | 이 창에서 agy 명령을 찾았습니다.' }
     if ($env:USERPROFILE) {
         $bundledAgy = Join-Path $env:USERPROFILE '.gemini\bin\agy.exe'
-        if (Test-Path -LiteralPath $bundledAgy -PathType Leaf) { $script:agy = $bundledAgy }
+        if (Test-Path -LiteralPath $bundledAgy -PathType Leaf) {
+            $script:agy = $bundledAgy
+            return '⚠️ PATH 등록 필요 | agy.exe 파일은 있으나 이 창에서 agy 명령을 찾지 못했습니다. 등록 후 새 PowerShell 창에서 agy --version을 확인하세요.'
+        }
     }
-    if (-not $agy) { $script:agy = Find-Tool 'agy' }
-    Write-BooleanStatus ([bool]$agy) 'agy 명령을 찾았습니다.' 'agy 명령을 찾지 못했습니다.'
+    return '⬜ 안 깔림 | 이 창에서 agy 명령을 찾지 못했고 기본 위치에 agy.exe 파일도 없습니다.'
 }
 Write-Check 'agy 플러그인 수' { Write-AgyListStatus 'plugin' }
 Write-Check 'agy MCP 수' { Write-AgyListStatus 'mcp' }

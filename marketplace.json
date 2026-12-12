@@ -1,5 +1,6 @@
 {
   "name": "school-agy-kit",
+  "description": "등록용 아님(초안) · 배포 ZIP 주소와 SHA-256이 자리표시입니다.",
   "owner": {
     "name": "학교업무 키트 연수팀"
   },
@@ -76,7 +77,7 @@
     },
     {
       "name": "school-messenger",
-      "description": "쿨메신저·명단쪽지·카카오톡 읽기와 확인 후 보내기 절차를 제공합니다.",
+      "description": "쿨메신저·명단쪽지·카카오톡 사용 절차 초안입니다(준비 중).",
       "version": "0.1.0",
       "source": {
         "type": "archive",
@@ -86,7 +87,7 @@
     },
     {
       "name": "school-widget",
-      "description": "나이스·에듀파인 바로가기 위젯과 AI 사용량 위젯 설치·시작 프로그램 등록을 안내합니다.",
+      "description": "나이스·에듀파인 바로가기 위젯 설치와 시작 프로그램 등록을 안내합니다. AI 사용량 위젯은 준비 중입니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
