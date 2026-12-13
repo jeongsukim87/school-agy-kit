@@ -64,6 +64,25 @@ function Get-MissingWorkFiles {
     }
 }
 
+function Install-ClickConfirmation {
+    param([string]$Folder, [string]$GitPath, [string]$Assets)
+    $entry = Join-Path $Folder 'widget\바로가기위젯.pyw'
+    if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) { return $false }
+    $code = [IO.File]::ReadAllText($entry)
+    if ($code.Contains('t=text: self.request_click(s, c, t)') -and $code.Contains('def request_click(')) { return $true }
+    # 배포한 두 원본만 변경한다. 줄바꿈과 UTF-8 BOM은 비교에서 제외한다.
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($code.Replace("`r`n", "`n"))
+        $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '')
+    } finally { $sha.Dispose() }
+    if ($hash -notin @('da59ded89944cf7added54c042942b97eed9202f1ad3d90b8c0b4ad5557cadeb', 'be3536e7daec9ee016ad13f0491208fb6abccd37e9ce59ea2e6ccb67d7f4166d') -or -not $GitPath) { return $false }
+    $patch = Join-Path $Assets 'confirm.patch'
+    $argsList = @('-C', $Folder, 'apply', '--ignore-space-change', '--whitespace=nowarn', '--', $patch)
+    $result = Invoke-InstallCommand $GitPath $argsList
+    return ($result.ExitCode -eq 0 -and [IO.File]::ReadAllText($entry).Contains('t=text: self.request_click(s, c, t)'))
+}
+
 function Install-WidgetMode {
     param([string]$Folder, [string]$GitPath, [string]$Assets)
 
@@ -251,6 +270,12 @@ if (Test-Path -LiteralPath $WorkRoot) {
         Stop-Installation "기존 위치는 그대로 두었습니다. ($workLabel) 업무 폴더에 $($missingFiles -join ', ') 파일이 있는지 확인하거나 -WorkRoot로 다른 폴더를 지정해 주세요."
     }
     Write-Host '기존 작업 폴더를 사용합니다.'
+    if (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
+        ($PrepareOnly -or $All -or -not $Only -or '40' -in $requestedNumbers)) {
+        if (-not $git -or -not (Install-ClickConfirmation $WorkRoot $git.Source (Join-Path $PSScriptRoot 'widget-update'))) {
+            Write-Warning '바로가기 위젯 버전이 다르거나 Git이 없어 실행 확인을 적용하지 못했습니다. 기존 파일을 유지합니다.'
+        }
+    }
 } else {
     if ($WorkRepoUrl -notmatch '^https://[a-zA-Z0-9.-]+/[\w./-]+$') {
         Stop-Installation '인증정보가 없는 HTTPS 업무 코드 저장소 주소를 -WorkRepoUrl에 넣어 주세요.'
@@ -285,8 +310,9 @@ if (Test-Path -LiteralPath $WorkRoot) {
             if ($missingFiles.Count -gt 0) {
                 $workError = "받은 저장소에 $($missingFiles -join ', ') 파일이 없습니다. 강사에게 저장소 주소를 확인해 주세요."
             } elseif (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
-                      -not (Install-WidgetMode $stage $git.Source (Join-Path $PSScriptRoot 'widget-update'))) {
-                $workError = '받은 위젯에 접속 모드를 적용할 수 없습니다. 새 작업 폴더를 만들지 않았습니다. 키트 버전을 확인해 주세요.'
+                      (-not (Install-WidgetMode $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')) -or
+                       -not (Install-ClickConfirmation $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')))) {
+                $workError = '받은 위젯에 접속 모드와 실행 확인을 적용할 수 없습니다. 새 작업 폴더를 만들지 않았습니다. 키트 버전을 확인해 주세요.'
             } else {
                 # 이동 직전에 같은 이름의 폴더가 생겨도 내용을 합치거나 덮어쓰지 않습니다.
                 [IO.Directory]::Move($stage, $target)

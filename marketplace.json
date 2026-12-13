@@ -88,11 +88,11 @@
     {
       "name": "school-widget",
       "description": "나이스·에듀파인 바로가기 위젯과 AI 사용량 위젯 설치·시작 프로그램 등록을 안내합니다.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "source": {
         "type": "archive",
-        "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-widget.zip",
-        "sha256": "<배포 ZIP의 SHA-256>"
+        "url": "https://github.com/jeongsukim87/school-agy-kit/releases/download/v0.2.0/school-widget.zip",
+        "sha256": "17ea2c639fd9e048747b2a67686da4079fcab07a61819042ba8ed05d901031a0"
       }
     },
     {

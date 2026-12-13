@@ -23,7 +23,7 @@
 
 3. Git이 없고 winget이 있으면 winget install -e --id Git.Git --source winget 을 실행해. winget도 없으면 https://git-scm.com/download/win 에서 내가 설치하도록 안내한 뒤 Git 버전을 다시 확인해. 새 도구가 인식되지 않으면 설치 경로를 확인해 현재 창의 PATH에만 반영해. agy가 안 보이면 "$env:USERPROFILE\.gemini\bin\agy.exe"가 있는지 확인하고 그 파일로 --version을 다시 확인해. 필요한 경우에만 그 파일의 install 명령으로 등록해. 설치와 확인은 같은 PowerShell 환경에서 진행해. Git 또는 agy를 확인할 수 없으면 원인과 다음 행동을 알려 주고 멈춰.
 
-4. 설치 도구가 없으면 바탕화면에서 git clone https://github.com/jeongsukim87/school-agy-kit.git school-agy-kit 을 실행해. 기존 폴더는 원격 origin이 같은 저장소인지 확인해. README.md의 설치 안내와 install.ps1을 확인하고 marketplace.json, plugins\00-기본\plugin.json, widget-update\connection.patch, widget-update\widget_connection.py가 있는지 봐. 기존 설치 도구가 구버전이면 변경 사항이 없고 원격이 맞는지 확인하고, 내가 업데이트에 따로 동의할 때만 git pull --ff-only 후 다시 검사해. 출처가 다르거나 파일이 빠졌으면 덮어쓰지 말고 알려 줘. 기존 obsidian도 https://github.com/workcalmkite-hue/neis-automation-kit 출처와 setup.ps1, requirements.txt를 확인해. 없으면 빈 폴더도 만들지 마. 설치기가 업무 프로그램을 받아야 해.
+4. 설치 도구가 없으면 바탕화면에서 git clone https://github.com/jeongsukim87/school-agy-kit.git school-agy-kit 을 실행해. 기존 폴더는 원격 origin이 같은 저장소인지 확인해. README.md의 설치 안내와 install.ps1을 확인하고 marketplace.json, plugins\00-기본\plugin.json, widget-update\connection.patch, widget-update\confirm.patch, widget-update\widget_connection.py가 있는지 봐. 기존 설치 도구가 구버전이면 변경 사항이 없고 원격이 맞는지 확인하고, 내가 업데이트에 따로 동의할 때만 git pull --ff-only 후 다시 검사해. 출처가 다르거나 파일이 빠졌으면 덮어쓰지 말고 알려 줘. 기존 obsidian도 https://github.com/workcalmkite-hue/neis-automation-kit 출처와 setup.ps1, requirements.txt를 확인해. 없으면 빈 폴더도 만들지 마. 설치기가 업무 프로그램을 받아야 해.
 
 5. agy plugin list --json으로 school-basic 등록 여부와 활성 상태를 확인해. 조회 실패를 미설치로 보지 마. 미설치라면 방금 확인한 school-agy-kit 폴더에서 powershell.exe -NoProfile -File .\install.ps1 을 실행하고 끝날 때까지 기다려. 기본 기능이 이미 있고 업무 환경만 빠졌다면 같은 명령 끝에 -PrepareOnly를 붙여 실행해. 꺼져 있으면 agy plugin enable school-basic 으로 켜 줘. 설치 실패 시 종료 코드와 개인정보를 뺀 오류 한 줄을 확인한 뒤 해당 단계에서 멈춰. 정책을 바꾸거나 기존 파일을 삭제하지 마.
 
@@ -65,7 +65,7 @@ Git과 agy가 준비됐고 키트를 받은 경우에만 키트 폴더에서 Win
 | 20-구글 | 구글 연결과 공문 포스터의 드라이브 업로드를 돕습니다. | 구글 계정과 사용할 기능의 OAuth 설정 |
 | 21-한글 | 한글 설치와 MCP 목록을 확인합니다. 자동 연결·읽기는 준비 중입니다. | 한컴오피스 한글, MCP 연결을 확인할 때는 별도로 준비한 서버 |
 | 30-메신저 | 쿨메신저·명단쪽지·카카오톡 절차 초안입니다. | 준비 중 |
-| 40-위젯 | 나이스·에듀파인 바로가기 위젯 설치를 돕습니다. AI 사용량 위젯은 준비 중입니다. | 작업 폴더 |
+| 40-위젯 | 나이스·에듀파인 바로가기 위젯 설치를 돕습니다. AI 사용량 위젯은 사용량을 읽은 계정만 표시합니다. | 작업 폴더 |
 | 50-코덱스 | 선택(있는 분만) · 안티그래비티에서 코덱스에 작업을 맡길 수 있게 합니다. | Node.js LTS, Codex CLI, ChatGPT 로그인 |
 | 60-리모트 | 다른 기기에서 이 PC의 안티그래비티를 쓰도록 리모트를 관리합니다. | `agy`, 본인 구글 계정과 접속할 기기 |
 | 70-깃허브 | 두 컴퓨터에서 작업을 이어 쓰고 수업 도구를 Pages로 배포할 수 있게 합니다. | Git, GitHub CLI(`gh`), 깃허브 계정 |
@@ -90,4 +90,4 @@ Git과 agy가 준비됐고 키트를 받은 경우에만 키트 폴더에서 Win
 
 EVPN 모드는 연결 후 최대 6분간 사용합니다. 작업을 마치면 **EVPN ▾ → 위젯의 EVPN 사용 종료**를 누르세요. 위젯에서 새로 연결한 경우에만 연결을 끊습니다. 직접 연결해 둔 EVPN은 직접 종료하세요. 미리 열기와 키워드 자동 조회는 업무망 모드에서만 동작합니다.
 
-기본 업무 저장소를 새로 받을 때 설치 프로그램이 접속 모드를 적용합니다. 기존 업무 폴더와 별도 지정한 다른 저장소의 위젯은 변경하지 않습니다.
+기본 업무 저장소를 새로 받을 때 설치 프로그램이 접속 모드를 적용합니다. 즉시 시작하는 작업은 [실행]을 눌러야 시작됩니다. 양식은 바로 열립니다. 기존 기본 배포본에는 실행 확인을 추가하고 직접 수정한 버전은 유지합니다. 위젯이 열려 있다면 껐다 켜 주세요.

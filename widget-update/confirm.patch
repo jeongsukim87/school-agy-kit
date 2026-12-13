@@ -1,0 +1,61 @@
+--- a/widget/바로가기위젯.pyw
++++ b/widget/바로가기위젯.pyw
+@@ -298,5 +298,5 @@
+             b = tk.Label(fr, text=text, bg=BG, fg=color, font=("Malgun Gothic", 10, "bold"), padx=9, pady=6, cursor="hand2")
+             b.pack(side="left")
+-            b.bind("<Button-1>", lambda e, s=site, c=cmd, t=text: self.click(s, c, t))
++            b.bind("<Button-1>", lambda e, s=site, c=cmd, t=text: self.request_click(s, c, t))
+             b.bind("<Enter>", lambda e, w=b: w.configure(bg="#f3e9da"))
+             b.bind("<Leave>", lambda e, w=b: w.configure(bg=BG))
+@@ -437,4 +437,37 @@
+         log(what or "%s %s" % (site, cmd), seen, t0)
+         return last
++
++    def request_click(self, site, cmd, text):
++        """입력창은 바로 열고, 즉시 실행할 작업은 먼저 확인한다."""
++        if self.busy:
++            return
++        previous = getattr(self, "_pending_action", None)
++        if previous is not None and previous.winfo_exists():
++            previous.destroy()
++        if cmd == "form":
++            self.click(site, cmd, text)
++            return
++
++        tip, frame = self.popup(f"‘{text}’ 작업을 실행할까요?")
++        self._pending_action = tip
++
++        def finish(run=False):
++            if self._pending_action is not tip or not tip.winfo_exists():
++                return
++            self._pending_action = None
++            tip.destroy()
++            if run and not self.busy:
++                self.click(site, cmd, text)
++
++        row = tk.Frame(frame, bg=BG)
++        row.pack(pady=(0, 10))
++        cancel = tk.Button(row, text="취소", command=finish, padx=12)
++        cancel.pack(side="left", padx=5)
++        tk.Button(row, text="실행", command=lambda: finish(True), padx=12,
++                  bg="#1769aa", fg="white").pack(side="left", padx=5)
++        tip.bind("<Escape>", lambda event: finish())
++        tip.protocol("WM_DELETE_WINDOW", finish)
++        self.place_tip(tip)
++        cancel.focus_set()
+ 
+     def click(self, site, cmd, text):
+@@ -807,5 +840,5 @@
+             return
+         if not rows:
+-            self.click("edufine", "open", "문서등록대장")
++            self.request_click("edufine", "open", "문서등록대장")
+             return
+         self.kw_list(kw, rows)
+@@ -869,5 +902,5 @@
+         def open_list():
+             tip.destroy()
+-            self.click("edufine", "open", "문서등록대장")
++            self.request_click("edufine", "open", "문서등록대장")
+         tk.Button(row, text="다 봤어요", font=("Malgun Gothic", 9, "bold"), bg=KW_NEW, fg="white", relief="flat", padx=10,
+                   command=seen_all).pack(side="left", padx=4)
