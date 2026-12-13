@@ -1,0 +1,74 @@
+--- a/widget/바로가기위젯.pyw
++++ b/widget/바로가기위젯.pyw
+@@ -321,13 +321,16 @@
+ 
+         self.m = tk.Menu(self.root, tearoff=0, font=("Malgun Gothic", 9))
++        from widget_connection import Connection
++        self.network = Connection(self, fr, st.get("connection_mode"), save_state, PY, HERE, ENV)
++        self.root.protocol("WM_DELETE_WINDOW", self.network.quit)
+         self.m.add_command(label="인증서 설정 (처음 한 번)", command=self.open_setup)
+         self.prewarm_var = tk.BooleanVar(value=self.prewarm)
+         self.m.add_checkbutton(label="미리 열어두기 (빠른 클릭)", variable=self.prewarm_var, command=self.toggle_prewarm)
+-        self.m.add_command(label="지금 미리 열어두기", command=lambda: self.warm_all(True))
++        self.m.add_command(label="지금 미리 열어두기", command=lambda: self.say("업무망 모드에서만 가능합니다") if self.network.remote else self.warm_all(True))
+         self.m.add_separator()
+         self.m.add_command(label="알림 키워드 바꾸기…", command=self.kw_edit)
+         self.m.add_separator()
+         self.m.add_command(label="위젯용 크롬 창 닫기", command=self.close_chrome)
+-        self.m.add_command(label="위젯 끄기", command=self.root.destroy)
++        self.m.add_command(label="위젯 끄기", command=self.network.quit)
+ 
+     # ── 끌기 ──
+@@ -440,4 +443,6 @@
+         if not configured():
+             self.say("먼저 오른쪽 클릭 → 인증서 설정", "#c0392b", 6000)
++            return
++        if self.network.request(site, cmd, text):
+             return
+         if site == "inspect":
+@@ -677,4 +682,6 @@
+     # ── 미리 열어두기 ──
+     def warm(self, site, launch):
++        if self.network.remote:
++            return
+         if not configured() or not self.locks[site].acquire(blocking=False):
+             return
+@@ -683,4 +690,6 @@
+ 
+     def warm_all(self, launch):
++        if self.network.remote:
++            return
+         threading.Thread(target=self.warm, args=("neis", launch), daemon=True).start()
+         threading.Thread(target=lambda: (self.warm("edufine", launch), self.kw_check()), daemon=True).start()
+@@ -694,4 +703,7 @@
+ 
+     def loop_relaunch(self):
++        if self.network.remote:
++            self.root.after(RELAUNCH_EVERY, self.loop_relaunch)
++            return
+         """닫힌 크롬을 다시 데운다 — 1분마다 포트만 보고, 없을 때만 warm --launch."""
+         if self.prewarm and not self.busy and configured():
+@@ -702,4 +714,8 @@
+ 
+     def toggle_prewarm(self):
++        if self.network.remote:
++            self.prewarm_var.set(self.prewarm)
++            self.say("EVPN 모드에서는 미리 열지 않습니다")
++            return
+         self.prewarm = bool(self.prewarm_var.get())
+         save_state(prewarm=self.prewarm)
+@@ -740,4 +756,6 @@
+ 
+     def kw_check(self):
++        if self.network.remote:
++            return
+         """엔진 `edufine kw` — 위젯 크롬이 떠 있고 로그인돼 있을 때만 센다(띄우지도·로그인하지도 않는다)."""
+         if not configured() or not self.keywords() or not port_alive(PORTS["edufine"]):
+@@ -779,4 +797,7 @@
+ 
+     def kw_click(self, kw):
++        if self.network.remote:
++            self.say("키워드 알림은 업무망 모드에서 확인하세요")
++            return
+         if self.busy:
+             return

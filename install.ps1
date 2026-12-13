@@ -64,6 +64,33 @@ function Get-MissingWorkFiles {
     }
 }
 
+function Install-WidgetMode {
+    param([string]$Folder, [string]$GitPath, [string]$Assets)
+
+    $widget = Join-Path $Folder 'widget'
+    $entry = Join-Path $widget '바로가기위젯.pyw'
+    $helper = Join-Path $widget 'widget_connection.py'
+    $patch = Join-Path $Assets 'connection.patch'
+    $source = Join-Path $Assets 'widget_connection.py'
+    foreach ($path in @($entry, $source, $patch, (Join-Path $Folder 'run_vpn.py'))) {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+    }
+    if (Test-Path -LiteralPath $helper) {
+        # 원본에 기능이 포함된 경우에도 알 수 없는 버전을 덮어쓰지 않습니다.
+        return ((Get-FileHash -LiteralPath $helper).Hash -eq (Get-FileHash -LiteralPath $source).Hash -and
+                [IO.File]::ReadAllText($entry).Contains('self.network.request(site, cmd, text)'))
+    }
+
+    $apply = @('-C', $Folder, 'apply', '--ignore-space-change', '--whitespace=nowarn')
+    $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $patch))
+    if ($check.ExitCode -ne 0) { return $false }
+    $update = Invoke-InstallCommand $GitPath ($apply + @('--', $patch))
+    if ($update.ExitCode -ne 0) { return $false }
+    [IO.File]::Copy($source, $helper, $false)
+    return ([IO.File]::ReadAllText($entry).Contains('self.network.request(site, cmd, text)') -and
+            (Get-FileHash -LiteralPath $helper).Hash -eq (Get-FileHash -LiteralPath $source).Hash)
+}
+
 function Read-InstalledPlugins {
     $result = Invoke-InstallCommand $agyCommand.Source @('plugin', 'list', '--json')
     if ($result.ExitCode -ne 0) {
@@ -257,6 +284,9 @@ if (Test-Path -LiteralPath $WorkRoot) {
             $missingFiles = @(Get-MissingWorkFiles $stage)
             if ($missingFiles.Count -gt 0) {
                 $workError = "받은 저장소에 $($missingFiles -join ', ') 파일이 없습니다. 강사에게 저장소 주소를 확인해 주세요."
+            } elseif (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
+                      -not (Install-WidgetMode $stage $git.Source (Join-Path $PSScriptRoot 'widget-update'))) {
+                $workError = '받은 위젯에 접속 모드를 적용할 수 없습니다. 새 작업 폴더를 만들지 않았습니다. 키트 버전을 확인해 주세요.'
             } else {
                 # 이동 직전에 같은 이름의 폴더가 생겨도 내용을 합치거나 덮어쓰지 않습니다.
                 [IO.Directory]::Move($stage, $target)
