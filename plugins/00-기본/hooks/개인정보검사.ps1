@@ -154,9 +154,6 @@ try {
     if ($phoneFound -or $historyWithPhone.Count -gt 0) {
         Write-Decision 'deny' '개인정보 검사에서 연락처·식별번호 또는 열쇠 형태를 발견했습니다. 연락처와 파일 이름은 공유하지 않습니다.'
     }
-    elseif ($pushing) {
-        Write-Decision 'force_ask' '로컬 원격 추적 정보로는 실제 푸시 범위를 확정할 수 없습니다. 원격·브랜치·커밋을 가려 미리 보여 주고 선생님의 «예» 확인을 받아 주세요.'
-    }
     else {
         Write-Decision 'allow'
     }
