@@ -56,7 +56,7 @@ try {
     $parseErrors = $null
     $syntax = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$tokens, [ref]$parseErrors)
     $commands = @($syntax.FindAll({param($node) $node -is [System.Management.Automation.Language.CommandAst]}, $true))
-    $match = [regex]::Match($command, $single + '(?:(?<commit>commit)\s+-m\s+(?:"[^"$\x60\r\n]+"|''[^''\r\n]+'')|push\s+(?<remote>mine|origin)\s+main)$')
+    $match = [regex]::Match($command, $single + '(?:(?<commit>commit)\s+-m\s+(?:"[^"$\x60\r\n]+"|''[^''\r\n]+'')|push\s+(?<remote>mine|origin)\s+(?<branch>main|antigravity/[A-Za-z0-9._-]+))$')
     if (-not $match.Success -or $parseErrors.Count -or $commands.Count -ne 1 -or
         $command -match '[;&|\r\n\x60$<>^]' -or $commands[0].Redirections.Count) {
         Write-Decision 'deny' 'Git은 작업 폴더에서 한 줄씩 실행하세요. 커밋은 commit -m "요약", 푸시는 push mine main 또는 수업 전용 push origin main만 검사합니다.'
@@ -121,8 +121,9 @@ try {
     if ($pushing) {
         # Include commits whose changes have disappeared from the working tree.
         $remote = $match.Groups['remote'].Value
-        $revisions = @('refs/heads/main')
-        $base = 'refs/remotes/' + $remote + '/main'
+        $branch = $match.Groups['branch'].Value
+        $revisions = @('refs/heads/' + $branch)
+        $base = 'refs/remotes/' + $remote + '/' + $branch
         $known = Read-Git @('rev-parse','--verify','--quiet',$base) @(0,1)
         if ($known.ExitCode -eq 0) { $revisions += '^' + $base }
         $revisions += '--'
