@@ -53,11 +53,105 @@ function Save-List {
     @{accounts=$A.ToArray()}|ConvertTo-Json -Depth 5|Set-Content "$file.tmp" -Encoding UTF8
     if(Test-Path $file){[IO.File]::Replace("$file.tmp",$file,[NullString]::Value)}else{[IO.File]::Move("$file.tmp",$file)}
 }
+$mini=[Windows.Markup.XamlReader]::Parse(@"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AI 사용량 위젯" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="244" SizeToContent="Height" Background="Transparent" AllowsTransparency="True" Topmost="True" FontFamily="Malgun Gothic" UseLayoutRounding="True">
+<Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
+<Border CornerRadius="8" Background="#F718181B" Padding="8,5"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></Border>
+</Window>
+"@)
+$stack=$mini.FindName('accounts')
+$area=[Windows.SystemParameters]::WorkArea
+$mini.Content.Child.MaxHeight=[Math]::Max(80,$area.Height-42)
+$w.Content.MaxHeight=[Math]::Min(700,$area.Height-70)
+$position=Join-Path $dir 'position.json'
+$mini.Left=$area.Right-$mini.Width-14
+$mini.Top=$area.Top+14
+try {
+    $pos=Get-Content $position -Raw -ErrorAction Stop|ConvertFrom-Json
+    $mini.Left=[Math]::Max($area.Left,[Math]::Min($area.Right-$mini.Width,[double]$pos.x))
+    $mini.Top=[Math]::Max($area.Top,[double]$pos.y)
+    $S.placed=$true
+} catch {}
+$mini.Add_SizeChanged({
+    if(!$S.placed){$mini.Top=$area.Bottom-$mini.ActualHeight-14}
+    elseif($mini.Top+$mini.ActualHeight -gt $area.Bottom){$mini.Top=$area.Bottom-$mini.ActualHeight-8}
+})
+$mini.Add_MouseLeftButtonDown({param($sender,$event)
+    if ($event.LeftButton -ne 'Pressed' -or $event.Handled) {return}
+    $mini.DragMove()
+    $S.placed=$true
+    @{x=$mini.Left;y=$mini.Top}|ConvertTo-Json|Set-Content $position -Encoding UTF8
+})
+$mini.ContextMenu.Items[0].Add_Click({Invoke-Choice refresh})
+$mini.ContextMenu.Items[1].Add_Click({Invoke-Choice setup})
+$mini.ContextMenu.Items[3].Add_Click({$mini.Close()})
+$mini.Add_Closed({$S.quit=$true;if(!$TestUI){[Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()}})
+$w.Add_Closing({param($sender,$event)
+    if($S.quit){return}
+    if($A.Count){$event.Cancel=$true;Invoke-Choice widget}
+    else {$S.quit=$true;$mini.Close()}
+})
+function Mini-Text($parent,$text,$width,$color='#FAFAFA'){
+    $t=New-Object Windows.Controls.TextBlock
+    $t.Text=$text;$t.Width=$width;$t.FontSize=11;$t.Foreground=$color
+    $t.VerticalAlignment='Center';$t.TextTrimming='CharacterEllipsis'
+    Put $parent $t
+}
+function Draw-Mini {
+    $stack.Children.Clear()
+    $now=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9))
+    foreach($entry in $A){
+        $id=$entry.id;$data=$S.data[$id]
+        $row=New-Object Windows.Controls.StackPanel
+        $row.Orientation='Horizontal';$row.Margin='0,3,0,3'
+        $row.ToolTip="$($names[$entry.service])  $($entry.alias)  $($data.Plan)  $($data.Checked)  $($data.Fail)`n우클릭으로 계정 관리 · 드래그로 이동"
+        Put $stack $row
+        $badge=New-Object Windows.Controls.StackPanel
+        $badge.VerticalAlignment='Center';Put $row $badge
+        $tag=switch($entry.service){Claude {'CL'} GPT {'GPT'} Anti {'AG'}}
+        $hue=switch($entry.service){Claude {'#FFAA7D'} GPT {'#72E6C6'} Anti {'#A9BCFF'}}
+        Mini-Text $badge $tag 47 $hue
+        if($entry.alias -ne $names[$entry.service]){Mini-Text $badge $entry.alias 47}
+        elseif($data.Plan){Mini-Text $badge $data.Plan 47}
+        $detail=New-Object Windows.Controls.StackPanel
+        $detail.VerticalAlignment='Center';Put $row $detail
+        if(!$data.Rows){
+            $reason=if($S.login[$id]){'로그인 중…'}elseif($data.Fail){$data.Fail}else{'조회 중…'}
+            Mini-Text $detail $reason 159 '#D4D4D8'
+            continue
+        }
+        foreach($line in $data.Rows){
+            $band=New-Object Windows.Controls.StackPanel
+            $band.Orientation='Horizontal';$band.Height=19;Put $detail $band
+            $pct=[Math]::Min(100.0,[Math]::Max(0.0,[double]$line.Pct))
+            $fg=if($data.Fail){'#99999F'}else{'#FAFAFA'}
+            Mini-Text $band $line.Name 34 $fg
+            $track=New-Object Windows.Controls.Border
+            $track.Width=53;$track.Height=7;$track.Background='#494950';$track.Margin='0,0,5,0'
+            $bar=New-Object Windows.Controls.Border
+            $bar.Width=53*$pct/100;$bar.HorizontalAlignment='Left'
+            $bar.Background=if($data.Fail){'#85858F'}elseif($pct -ge 90){'#FF6262'}elseif($pct -ge 70){'#FACC15'}else{'#52DF91'}
+            $track.Child=$bar;Put $band $track
+            Mini-Text $band ('{0:N0}%' -f $pct) 35 $fg
+            $reset=''
+            if($line.Reset){
+                $dt=([DateTimeOffset]$line.Reset).ToOffset($now.Offset)
+                $reset=if($dt -le $now){'초기화'}elseif($dt.Date -eq $now.Date){$dt.ToString('HH:mm')}else{$dt.ToString('MM\/dd')}
+            }
+            Mini-Text $band $reset 38 '#B7BBC5'
+        }
+        if($data.Fail){Mini-Text $detail "이전 기록  $($data.Checked)" 162 '#FACC15'}
+    }
+}
 function Refresh-Window {
+    if($S.mode -eq 'widget'){
+        Draw-Mini
+        if($w.IsVisible){$w.Hide()}
+        if(!$mini.IsVisible){$mini.Show()}
+        return
+    }
+    if($mini.IsVisible){$mini.Hide()}
     $root.Children.Clear()
-    $compact=$S.mode -eq 'widget'
-    $w.Topmost=$compact
-    $w.Width=if($compact){352}else{532}
     Caption $root 'AI   /   사용량' 12 $blue $true
     if($S.mode -eq 'add'){
         $k=$S.service
@@ -83,30 +177,26 @@ function Refresh-Window {
         Btn $r '취소' setup
         $S.box.SelectAll();[void]$S.box.Focus();return
     }
-    if(!$compact){
-        Caption $root $(if($A.Count){'계정 관리'}else{'어떤 AI를 사용하시나요?'}) 23 $ink $true
-        Caption $root '사용할 서비스만 연결하세요. 같은 서비스도 여러 번 추가할 수 있어요.' 13 $muted
-        foreach($k in $names.Keys){
-            $p=Card
-            $r=Row $p
-            $left=New-Object Windows.Controls.StackPanel;$left.Width=290;Put $r $left
-            Caption $left $names[$k] 17 $colors[$k] $true
-            Caption $left $(if($k -eq 'GPT'){'개인 · 비즈니스    /    Codex CLI'}elseif($k -eq 'Claude'){'개인    /    Claude Code'}else{'개인    /    Antigravity CLI'}) 12 $muted
-            Btn $r $(if(@($A|Where-Object service -eq $k).Count){'+ 계정 추가'}else{'로그인'}) add $k $colors[$k] White
-            foreach($entry in $A|Where-Object service -eq $k){Show-Entry $entry $p}
-        }
-        if($A.Count){Btn (Row $root) '위젯 보기' widget '' $blue White}
-        else{Caption $root '계정을 하나 연결하면 위젯을 시작할 수 있습니다.' 12 $muted}
-    }else{
-        Btn (Row $root) '계정 관리' setup
-        foreach($entry in $A){Show-Entry $entry (Card)}
-        Btn (Row $root) '새로고침' refresh
+    if($A.Count){Btn (Row $root) '설정 완료 · 작은 위젯 보기' widget '' $blue White}
+    Caption $root $(if($A.Count){'계정 관리'}else{'어떤 AI를 사용하시나요?'}) 23 $ink $true
+    Caption $root '사용할 서비스만 연결하세요. 같은 서비스도 여러 번 추가할 수 있어요.' 13 $muted
+    foreach($k in $names.Keys){
+        $p=Card
+        $r=Row $p
+        $left=New-Object Windows.Controls.StackPanel;$left.Width=290;Put $r $left
+        Caption $left $names[$k] 17 $colors[$k] $true
+        Caption $left $(if($k -eq 'GPT'){'개인 · 비즈니스    /    Codex CLI'}elseif($k -eq 'Claude'){'개인    /    Claude Code'}else{'개인    /    Antigravity CLI'}) 12 $muted
+        Btn $r $(if(@($A|Where-Object service -eq $k).Count){'+ 계정 추가'}else{'로그인'}) add $k $colors[$k] White
+        foreach($entry in $A|Where-Object service -eq $k){Show-Entry $entry $p}
     }
+    if(!$A.Count){Caption $root '계정을 하나 연결하면 위젯을 시작할 수 있습니다.' 12 $muted}
+    if(!$w.IsVisible){$w.Show();[void]$w.Activate()}
 }
 function Show-Entry($entry,$p){
     $id=$entry.id;$k=$entry.service;$data=$S.data[$id]
     $plan=if($data.Plan){" · $($data.Plan)"}else{''}
-    $display=if($S.mode -eq 'widget' -and $entry.alias -ne $names[$k]){"$($names[$k]) · $($entry.alias)"}else{$entry.alias}
+    $display=$entry.alias
+    if($display -eq $data.Plan){$plan=''}
     Caption $p "$display$plan"  15 $colors[$k] $true
     if($S.login[$id]){Caption $p '브라우저에서 로그인해 주세요.'}
     elseif($data.Rows){
@@ -195,37 +285,52 @@ function Check-Accounts {
     }
     if($changed -and $S.mode -ne 'add'){Refresh-Window}
 }
-if ($TestUI){
+function Start-Display {
+    $S.mode=if($A.Count){'widget'}else{'setup'}
     Refresh-Window
+}
+if ($TestUI){
+    Start-Display
+    if(!$w.IsVisible -or $mini.IsVisible){throw 'initial setup'}
     foreach($k in 'Claude','GPT','Anti'){
         foreach($n in 1,2){Invoke-Choice add $k;$S.box.Text="$k$n";Invoke-Choice save}
     }
     if($A.Count -ne 6 -or @($A.id|Select-Object -Unique).Count -ne 6){throw 'IDs'}
     $first=$A[0].id;Invoke-Choice edit $first;$S.box.Text='개인';Invoke-Choice save
     if($A[0].id -ne $first -or $A[0].alias -ne '개인'){throw 'rename'}
-    $S.data[$first]=@{Rows=@(@{Name='7일';Pct=30;Reset=[datetimeoffset]::Now.AddHours(2)})}
+    foreach($sample in $A){
+        $S.data[$sample.id]=@{Rows=@(@{Name='5시간';Pct=30;Reset=[datetimeoffset]::Now.AddHours(2)},@{Name='7일';Pct=95;Reset=[datetimeoffset]::Now.AddDays(3)})}
+    }
     Invoke-Choice widget
+    if(!$mini.IsVisible -or $w.IsVisible -or $stack.Children.Count -ne 6){throw 'compact'}
+    $mini.ContextMenu.Items[1].RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))
+    if(!$w.IsVisible -or $mini.IsVisible){throw 'manage'}
+    $w.Close()
+    if(!$mini.IsVisible -or $w.IsVisible){throw 'close'}
     Invoke-Choice setup
     Invoke-Choice remove $first
     if((Get-Content $file -Raw -Encoding UTF8|ConvertFrom-Json).accounts.Count -ne 5){throw 'delete'}
     $A.Clear();Read-List
     if ($A.Count -ne 5){throw 'reload'}
-    $A.Clear(); Refresh-Window
-    $w.Show();$w.UpdateLayout()
+    Start-Display
+    if($w.IsVisible -or !$mini.IsVisible -or $stack.Children.Count -ne 5){throw 'saved accounts'}
+    $mini.ContextMenu.Items[0].RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))
+    if($w.IsVisible -or !$mini.IsVisible){throw 'refresh'}
+    $A.Clear(); Start-Display
+    $w.UpdateLayout()
     $bmp=New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$w.Content.ActualWidth),([int]$w.Content.ActualHeight),96,96,([Windows.Media.PixelFormats]::Pbgra32)
     $w.Content.Background=$w.Background;$bmp.Render($w.Content)
     $enc=New-Object Windows.Media.Imaging.PngBitmapEncoder
     $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
     $stream=[IO.File]::Create((Join-Path $env:TEMP 'school-ai-widget-test.png'))
-    $enc.Save($stream);$stream.Close();$w.Close()
+    $enc.Save($stream);$stream.Close();$S.quit=$true;$w.Close();$mini.Close()
     'PASS';return
 }
 $single=New-Object Threading.Mutex($false,'Local\SchoolAIUsage')
 if(!$single.WaitOne(0)){[void][Windows.MessageBox]::Show('이미 사용량 위젯이 열려 있습니다.');return}
-if($A.Count){$S.mode='widget'}
-Refresh-Window
+Start-Display
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[timespan]::FromSeconds(1)
 $timer.Add_Tick({Check-Accounts})
 $timer.Start()
-try{[void]$w.ShowDialog()}finally{$timer.Stop();foreach($j in $S.jobs.Values){Remove-Job $j -Force}}
+try{[Windows.Threading.Dispatcher]::Run()}finally{$timer.Stop();foreach($j in $S.jobs.Values){Remove-Job $j -Force}}
