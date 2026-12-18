@@ -1,4 +1,4 @@
-﻿param([switch]$TestUI)
+﻿param([switch]$TestUI,[ValidatePattern('^[a-f0-9]{32}\z')][string]$ReadyId)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationFramework
 $dir=Join-Path $env:LOCALAPPDATA SchoolAIUsage
@@ -58,7 +58,7 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AI 사용량 위젯" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="244" SizeToContent="Height" Background="Transparent" AllowsTransparency="True" Topmost="True" FontFamily="Malgun Gothic" UseLayoutRounding="True">
 <Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><MenuItem Header="표시할 계정"/>
 <MenuItem Header="위젯 크기"><MenuItem Header="크게"/><MenuItem Header="작게"/><MenuItem Header="원래 크기"/></MenuItem>
-<MenuItem Header="AI 업무 분담"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
+<MenuItem Header="AI 업무 분담"/><MenuItem Header="업데이트 확인"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
 <Border CornerRadius="8" Background="#F718181B" Padding="8,5"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></Border>
 </Window>
 "@)
@@ -87,7 +87,23 @@ $mini.Add_MouseLeftButtonDown({param($sender,$event)
 })
 $mini.ContextMenu.Items[0].Add_Click({Invoke-Choice refresh})
 $mini.ContextMenu.Items[1].Add_Click({Invoke-Choice setup})
-$mini.ContextMenu.Items[6].Add_Click({$mini.Close()})
+$updateMenu=$mini.ContextMenu.Items[5]
+$installed=$PSScriptRoot -eq (Join-Path $env:LOCALAPPDATA 'school-usage-widget\usage')
+function Check-Update([switch]$Manual){
+    if($TestUI -or !$installed -or $S.updater){return}
+    try{
+        $ticket=[guid]::NewGuid().ToString('N')
+        $S.stopEvent=New-Object Threading.EventWaitHandle $false,AutoReset,"Local\SchoolStop-$ticket"
+        $line='-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "'+$PSScriptRoot+'\update.ps1" -OwnerId '+$PID+' -Ticket '+$ticket
+        if($Manual){$line+=' -Manual'}
+        $S.updater=Start-Process "$PSHOME\powershell.exe" -WindowStyle Hidden -ArgumentList $line -PassThru
+        $updateMenu.IsEnabled=$false
+        $updateMenu.Header='업데이트 확인 중…'
+    }catch{if($Manual){[void][Windows.MessageBox]::Show('업데이트 확인을 시작하지 못했습니다.')}}
+}
+if(!$installed){$updateMenu.Visibility='Collapsed'}
+$updateMenu.Add_Click({Check-Update -Manual})
+$mini.ContextMenu.Items[7].Add_Click({$mini.Close()})
 $accountMenu=$mini.ContextMenu.Items[2]
 $scaleMenu=$mini.ContextMenu.Items[3]
 $scalePath=Join-Path $dir 'scale.json'
@@ -449,6 +465,9 @@ if ($TestUI){
     $mini.ContextMenu.IsOpen=$true
     $mini.UpdateLayout()
     if($accountMenu.Items.Count -ne 6){throw 'menu open'}
+    if($updateMenu.Header -ne '업데이트 확인' -or $mini.ContextMenu.Items[7].Header -ne '끄기'){throw 'update menu'}
+    Test-Click $updateMenu
+    if($S.updater){throw 'test isolation'}
     $mini.ContextMenu.IsOpen=$false
     $pickMenu=$mini.ContextMenu.Items[4]
     if($S.pick -ne 'off' -or $pickMenu.Items.Count -ne 6){throw 'default pick'}
@@ -532,9 +551,22 @@ Start-Display
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[timespan]::FromSeconds(1)
 $timer.Add_Tick({
+    if($S.updater){
+        if($S.updater.HasExited){
+            $S.stopEvent.Dispose();$S.updater=$null
+            $updateMenu.Header='업데이트 확인';$updateMenu.IsEnabled=$true
+        }elseif($S.stopEvent.WaitOne(0) -and $S.mode -eq 'widget' -and !$S.login.Count){
+            $mini.Close();return
+        }
+    }
     Check-Accounts
     $minute=[datetime]::UtcNow.ToString('yyyyMMddHHmm')
     if($minute -ne $S.minute -and $S.mode -eq 'widget'){$S.minute=$minute;Draw-Mini}
+    if($ReadyId -and !$S.ready){
+        $S.ready=$true
+        try{[void][Threading.EventWaitHandle]::OpenExisting("Local\SchoolReady-$ReadyId").Set()}catch{}
+    }
 })
 $timer.Start()
+if(!$ReadyId -and $A.Count){Check-Update}
 try{[Windows.Threading.Dispatcher]::Run()}finally{$timer.Stop();foreach($j in $S.jobs.Values){Remove-Job $j -Force}}
