@@ -55,7 +55,9 @@ function Save-List {
 }
 $mini=[Windows.Markup.XamlReader]::Parse(@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AI 사용량 위젯" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="244" SizeToContent="Height" Background="Transparent" AllowsTransparency="True" Topmost="True" FontFamily="Malgun Gothic" UseLayoutRounding="True">
-<Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
+<Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><MenuItem Header="표시할 계정"/>
+<MenuItem Header="위젯 크기"><MenuItem Header="크게"/><MenuItem Header="작게"/><MenuItem Header="원래 크기"/></MenuItem>
+<Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
 <Border CornerRadius="8" Background="#F718181B" Padding="8,5"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></Border>
 </Window>
 "@)
@@ -84,7 +86,73 @@ $mini.Add_MouseLeftButtonDown({param($sender,$event)
 })
 $mini.ContextMenu.Items[0].Add_Click({Invoke-Choice refresh})
 $mini.ContextMenu.Items[1].Add_Click({Invoke-Choice setup})
-$mini.ContextMenu.Items[3].Add_Click({$mini.Close()})
+$mini.ContextMenu.Items[5].Add_Click({$mini.Close()})
+$accountMenu=$mini.ContextMenu.Items[2]
+$scaleMenu=$mini.ContextMenu.Items[3]
+$scalePath=Join-Path $dir 'scale.json'
+function Set-MiniScale([double]$value,[switch]$loading){
+    $S.scale=[Math]::Round([Math]::Max(0.7,[Math]::Min(2.0,$value)),1)
+    $mini.Content.LayoutTransform=New-Object Windows.Media.ScaleTransform $S.scale,$S.scale
+    $mini.Content.Child.MaxHeight=($area.Height-42)/$S.scale
+    $mini.Width=[Math]::Ceiling(244*$S.scale)
+    $mini.Left=[Math]::Max($area.Left,[Math]::Min($mini.Left,$area.Right-$mini.Width-8))
+    $scaleMenu.Header='위젯 크기  {0:0}%' -f ($S.scale*100)
+    $scaleMenu.Items[0].IsEnabled=$S.scale -lt 2
+    $scaleMenu.Items[1].IsEnabled=$S.scale -gt 0.7
+    if(!$loading){@{scale=$S.scale}|ConvertTo-Json|Set-Content $scalePath -Encoding UTF8}
+}
+function Read-MiniScale {
+    try {
+        $v=(Get-Content $scalePath -Raw -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop).scale
+        if(!$v -or !([double]$v -ge 0.7 -and [double]$v -le 2)){throw 'invalid scale'}
+        Set-MiniScale $v -loading
+    }catch{Set-MiniScale 1 -loading}
+}
+Read-MiniScale
+$scaleMenu.Items[0].Add_Click({Set-MiniScale ($S.scale+0.1)})
+$scaleMenu.Items[1].Add_Click({Set-MiniScale ($S.scale-0.1)})
+$scaleMenu.Items[2].Add_Click({Set-MiniScale 1})
+$mini.Add_PreviewMouseWheel({param($sender,$event)
+    if([Windows.Input.Keyboard]::Modifiers -eq 'Control'){
+        $event.Handled=$true
+        if($event.Delta -gt 0){Set-MiniScale ($S.scale+0.1)}else{Set-MiniScale ($S.scale-0.1)}
+    }
+})
+function Ensure-VisibleAccount {
+    if($A.Count -and !@($A|Where-Object {!$_.hidden}).Count){
+        $A[0]|Add-Member -NotePropertyName hidden -NotePropertyValue $false -Force
+    }
+}
+function Sync-AccountMenu {
+    $shown=@($A|Where-Object {!$_.hidden}).Count
+    foreach($opt in $accountMenu.Items){
+        $opt.IsChecked=!$opt.Tag.hidden
+        $opt.IsEnabled=$opt.Tag.hidden -eq $true -or $shown -gt 1
+    }
+}
+function Build-AccountMenu {
+    Ensure-VisibleAccount
+    $accountMenu.Items.Clear()
+    foreach($acct in $A){
+        $opt=New-Object Windows.Controls.MenuItem
+        $opt.Header=($names[$acct.service] + ' · ' + $acct.alias).Replace('_','__')
+        if($acct.alias -eq $names[$acct.service]){$opt.Header=$acct.alias}
+        $opt.Tag=$acct
+        $opt.IsCheckable=$true
+        $opt.StaysOpenOnClick=$true
+        $opt.Add_Click({param($sender,$event)
+            $record=$sender.Tag
+            if(!$record.hidden -and @($A|Where-Object {!$_.hidden}).Count -le 1){Sync-AccountMenu;return}
+            $record|Add-Member -NotePropertyName hidden -NotePropertyValue (!$record.hidden) -Force
+            Save-List
+            Sync-AccountMenu
+            Draw-Mini
+        })
+        [void]$accountMenu.Items.Add($opt)
+    }
+    Sync-AccountMenu
+}
+$mini.ContextMenu.Add_Opened({Build-AccountMenu})
 $mini.Add_Closed({$S.quit=$true;if(!$TestUI){[Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()}})
 $w.Add_Closing({param($sender,$event)
     if($S.quit){return}
@@ -118,6 +186,7 @@ function Draw-Mini {
     $stack.Children.Clear()
     $now=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9))
     foreach($entry in $A){
+        if($entry.hidden){continue}
         $id=$entry.id;$data=$S.data[$id]
         $row=New-Object Windows.Controls.StackPanel
         $row.Orientation='Horizontal';$row.Margin='0,3,0,3'
@@ -174,6 +243,7 @@ function Draw-Mini {
 }
 function Refresh-Window {
     if($S.mode -eq 'widget'){
+        Ensure-VisibleAccount
         Draw-Mini
         if($w.IsVisible){$w.Hide()}
         if(!$mini.IsVisible){$mini.Show()}
@@ -278,7 +348,7 @@ function Invoke-Choice($cmd,$value){
         remove {
             if(!$TestUI -and [Windows.MessageBox]::Show($w,'목록에서 빼면 사용량 조회가 중지됩니다. 이 PC에 저장된 로그인 파일은 남습니다. 계속할까요?','계정 관리','YesNo') -ne 'Yes'){return}
             if($S.jobs[$value]){Remove-Job $S.jobs[$value] -Force;$S.jobs.Remove($value)}
-            $A.Remove($entry);Save-List
+            $A.Remove($entry);Ensure-VisibleAccount;Save-List
         }
         setup {$S.mode='setup'}
         widget {$S.mode='widget'}
@@ -343,6 +413,33 @@ if ($TestUI){
     $output=[IO.File]::Create((Join-Path $env:TEMP 'school-ai-mini-icons.png'))
     try{$png.Save($output)}finally{$output.Dispose()}
     if(!$mini.IsVisible -or $w.IsVisible -or $stack.Children.Count -ne 6){throw 'compact'}
+    function Test-Click($item){$item.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))}
+    $mini.ContextMenu.PlacementTarget=$mini
+    $mini.ContextMenu.IsOpen=$true
+    $mini.UpdateLayout()
+    if($accountMenu.Items.Count -ne 6){throw 'menu open'}
+    $mini.ContextMenu.IsOpen=$false
+    foreach($i in 0..4){Test-Click $accountMenu.Items[$i]}
+    if($stack.Children.Count -ne 1 -or $accountMenu.Items[5].IsEnabled){throw 'last visible'}
+    Test-Click $accountMenu.Items[5]
+    if($stack.Children.Count -ne 1){throw 'last hidden'}
+    Test-Click $scaleMenu.Items[0]
+    $mini.UpdateLayout()
+    if($mini.ActualWidth -le 244 -or $S.scale -ne 1.1){throw 'larger'}
+    $A.Clear();Read-List;Read-MiniScale;Build-AccountMenu
+    if($S.scale -ne 1.1 -or $accountMenu.Items[0].IsChecked -or !$accountMenu.Items[5].IsChecked){throw 'preferences'}
+    foreach($i in 0..4){Test-Click $accountMenu.Items[$i]}
+    if($stack.Children.Count -ne 6){throw 'restore visible'}
+    Set-MiniScale 3
+    $mini.UpdateLayout()
+    if($mini.ActualWidth -ne 488 -or $mini.ActualHeight -gt $area.Height){throw 'scaled bounds'}
+    if($S.scale -ne 2 -or $scaleMenu.Items[0].IsEnabled){throw 'max'}
+    Test-Click $scaleMenu.Items[1]
+    if($S.scale -ne 1.9){throw 'smaller'}
+    Set-MiniScale 0.4
+    if($S.scale -ne 0.7 -or $scaleMenu.Items[1].IsEnabled){throw 'min'}
+    Test-Click $scaleMenu.Items[2]
+    if($mini.Width -ne 244 -or $S.scale -ne 1){throw 'reset'}
     $mini.ContextMenu.Items[1].RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))
     if(!$w.IsVisible -or $mini.IsVisible){throw 'manage'}
     $w.Close()
@@ -356,6 +453,11 @@ if ($TestUI){
     if($w.IsVisible -or !$mini.IsVisible -or $stack.Children.Count -ne 5){throw 'saved accounts'}
     $mini.ContextMenu.Items[0].RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))
     if($w.IsVisible -or !$mini.IsVisible){throw 'refresh'}
+    foreach($rec in $A){$rec|Add-Member -NotePropertyName hidden -NotePropertyValue $true -Force}
+    $A[0].hidden=$false
+    Invoke-Choice remove $A[0].id
+    $A.Clear();Read-List;Start-Display
+    if($stack.Children.Count -ne 1){throw 'deleted last visible'}
     $A.Clear(); Start-Display
     $w.UpdateLayout()
     $bmp=New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$w.Content.ActualWidth),([int]$w.Content.ActualHeight),96,96,([Windows.Media.PixelFormats]::Pbgra32)
