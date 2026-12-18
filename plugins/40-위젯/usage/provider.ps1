@@ -1,0 +1,162 @@
+﻿param([ValidateSet('Claude','GPT','Anti')]$service,[ValidatePattern('^[0-9a-f]{32}$')]$id,[switch]$login)
+$ErrorActionPreference='Stop'
+$base=Join-Path $env:LOCALAPPDATA 'SchoolAIUsage'
+$homeDir=Join-Path $base $id
+function Get-ClaudeUsage {
+    $reason='로그인 확인 필요'
+    try {
+        $o=(Get-Content $CredFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).claudeAiOauth
+        if (!$o.accessToken -or [long]$o.expiresAt -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) {
+            return @{Fail='다시 로그인해 주세요'}
+        }
+        $token=$o.accessToken
+        $reason='통신 실패'
+        $call = { param($t) Invoke-RestMethod -Uri 'https://api.anthropic.com/api/oauth/usage' -TimeoutSec 10 -UserAgent 'claude-code' `
+            -Headers @{ Authorization = "Bearer $t"; 'anthropic-beta' = 'oauth-2025-04-20' } }
+        try { $r = & $call $token }
+        catch {
+            $code = 0; if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
+            if ($code -eq 401) {return @{Fail='인증 거절 · 클로드 확인'}}
+            if ($code -eq 403) {return @{Fail='접근 거절'}}
+            if ($code -eq 429) { return @{ Rest = $true } }
+            if ($code -ge 500) {return @{Fail="서버 오류 $code"}}
+            return @{Fail='통신 실패'}
+        }
+        if ($null -eq $r.five_hour.utilization -and $null -eq $r.seven_day.utilization) { return @{Fail='응답 확인 필요'} }
+        $rows = foreach ($k in @(@('five_hour', '5시간'), @('seven_day', '7일'))) {
+            $o = $r.($k[0]); if ($null -eq $o.utilization) { continue }; $reset = $null
+            if ($o.resets_at) { $reset = [DateTimeOffset]::Parse([string]$o.resets_at) }
+            [pscustomobject]@{ Name = $k[1]; Pct = [double]$o.utilization; Reset = $reset }
+        }
+        return @{ Rows = @($rows); Note = '' }
+    } catch {
+        return @{Fail=$reason}
+    }
+}
+
+# ── Codex ─────────────────────────────────────────────────
+# Codex 앱이 /status 에 쓰는 것과 같은 주소. 열쇠가 끝났으면(401) 새로 받지 않고 «Codex 앱을 켜면 갱신» 으로 둔다
+# — 여기서 새 열쇠를 받아 적으면 켜져 있는 Codex 앱과 엇갈려 로그인이 풀릴 수 있다.
+function Get-WindowName($sec) {
+    $s = [long]$sec
+    if ($s -eq 18000) { return '5시간' }
+    if ($s -eq 604800) { return '7일' }
+    if ($s -ge 86400) { return ('{0}일' -f [Math]::Round($s / 86400)) }
+    return ('{0}시간' -f [Math]::Round($s / 3600))
+}
+
+function Get-CodexAccountType($plan) {
+    switch ($plan) {
+        { $_ -in 'team', 'business' } { return 'business' }
+        { $_ -in 'free', 'go', 'plus', 'pro', 'prolite', 'pro_lite' } { return 'personal' }
+    }
+}
+
+function Get-CodexLogin($path) {
+    try {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+        $tokens = (Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).tokens
+        if (-not $tokens.access_token -or -not $tokens.account_id -or -not $tokens.id_token) { return }
+        $payload = $tokens.id_token.Split('.')[1].Replace('-', '+').Replace('_', '/')
+        $payload += '=' * ((4 - $payload.Length % 4) % 4)
+        $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
+        $accountType = Get-CodexAccountType $claims.'https://api.openai.com/auth'.chatgpt_plan_type
+        if ($accountType) { return @{ AccountType = $accountType; Tokens = $tokens } }
+    } catch { }
+}
+
+function Get-CodexUsage($login) {
+    try {
+        $t = $login.Tokens
+        $h = @{ Authorization = "Bearer $($t.access_token)"; 'ChatGPT-Account-Id' = $t.account_id }
+        $r = Invoke-RestMethod -Uri 'https://chatgpt.com/backend-api/wham/usage' -Headers $h -UserAgent 'codex_cli_rs' -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop
+        if ($r.plan_type -and (Get-CodexAccountType $r.plan_type) -ne $login.AccountType) {
+            return @{ Fail = '작업 공간을 다시 선택해 주세요' }
+        }
+        $rl = $r.rate_limit
+        $rows = foreach ($w in @($rl.primary_window, $rl.secondary_window)) {
+            if (-not $w -or $null -eq $w.used_percent -or -not $w.limit_window_seconds) { continue }
+            $reset = $null
+            if ($w.reset_at) { $reset = [DateTimeOffset]::FromUnixTimeSeconds([long]$w.reset_at) }
+            [pscustomobject]@{ Name = (Get-WindowName $w.limit_window_seconds); Pct = [double]$w.used_percent; Reset = $reset }
+        }
+        if (-not $rows) { return @{ Fail = '표시할 사용량 한도가 없어요' } }
+        $note = ''
+        if ($rl.limit_reached) { $note = '한도 도달' }
+        return @{ Rows = @($rows); Note = $note }
+    } catch {
+        if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -in 401, 403) {
+            return @{ Fail = '다시 로그인해 주세요' }
+        }
+        return $null
+    }
+}
+
+# ── 안티그래비티 ──────────────────────────────────────────
+# 앱의 모델 할당량 화면과 같은 요약에서 Gemini의 5시간과 주간 한도를 따로 읽는다.
+
+function Read-Provider {
+    if (!$id -or !$service) {throw 'missing'}
+    if (!(Test-Path $homeDir)) {
+        if (!$login) {return @{Fail='로그인 필요'}}
+        [void][IO.Directory]::CreateDirectory($homeDir)
+        $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        & icacls.exe $homeDir /inheritance:r /grant:r "*${sid}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' | Out-Null
+        if ($LASTEXITCODE) {throw 'acl'}
+        if ($service -eq 'Anti') {& cipher.exe /E $homeDir | Out-Null}
+    }
+    $dir=Get-Item -LiteralPath $homeDir
+    if (!$dir.GetAccessControl().AreAccessRulesProtected -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw 'acl'}
+    switch ($service) {
+        Claude {
+            $env:CLAUDE_CONFIG_DIR=$homeDir
+            $exe=(Get-Command claude.exe -ErrorAction SilentlyContinue).Source
+            if (!$exe) {$exe=Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\*\claude-code\*\*\claude.exe" -ErrorAction SilentlyContinue|Sort-Object LastWriteTime -Descending|Select-Object -First 1 -ExpandProperty FullName}
+            if (!$exe) {return @{Fail='Claude Code 설치 필요'}}
+            if ($login) {& $exe auth login | Out-Host;return}
+            $CredFile=Join-Path $homeDir '.credentials.json'
+            return Get-ClaudeUsage
+        }
+        GPT {
+            $env:CODEX_HOME=$homeDir
+            $exe=(Get-Command codex.cmd,codex.exe -ErrorAction SilentlyContinue|Select-Object -First 1).Source
+            if (!$exe) {return @{Fail='Codex CLI 설치 필요'}}
+            if ($login) {& $exe login | Out-Host;return}
+            $account=Get-CodexLogin (Join-Path $homeDir 'auth.json')
+            if (!$account) {return @{Fail='개인 또는 비즈니스로 로그인 필요'}}
+            $result=Get-CodexUsage $account
+            if ($result) {$result.Plan=if ($account.AccountType -eq 'business') {'비즈니스'} else {'개인'}}
+            return $result
+        }
+        Anti {
+            $exe=Join-Path $HOME '.gemini\bin\agy.exe'
+            if (!(Test-Path $exe)) {return @{Fail='Antigravity CLI 설치 필요'}}
+            if (!($dir.Attributes -band [IO.FileAttributes]::Encrypted)) {return @{Fail='Windows EFS 암호화 필요'}}
+            $env:HOME=$homeDir
+            $env:USERPROFILE=$homeDir
+            $env:GEMINI_HOME=Join-Path $homeDir '.gemini'
+            $env:ANTIGRAVITY_APP_DATA_DIR=Join-Path $env:GEMINI_HOME 'antigravity-cli'
+            $env:AGY_UNIFIED_LOGIN='false'
+            $env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE='true'
+            Set-Location $homeDir
+            if ($login) {& $exe login | Out-Host;return}
+            $r=& (Join-Path $PSScriptRoot 'ag-query.ps1') -Executable $exe
+            if ($r.Rows) {return @{Rows=$r.Rows}}
+            if ($r -eq 'login') {return @{Fail='로그인 필요'}}
+        }
+    }
+}
+try {
+    $r=Read-Provider
+    if ($login) {
+        if ($r.Fail) {Write-Host $r.Fail;[void](Read-Host 'Enter')}
+        return
+    }
+    if ($r.Rest) {$r=@{Fail='조회 제한 · 5분 후 재시도'}}
+    if (!$r) {$r=@{Fail='조회 실패'}}
+    foreach ($row in $r.Rows) {if ($row.Reset) {$row.Reset=([DateTimeOffset]$row.Reset).ToString('o')}}
+    $r|ConvertTo-Json -Compress -Depth 5
+} catch {
+    if ($login) {Write-Host '연결을 시작하지 못했습니다. 설치 상태와 폴더 권한을 확인하세요.';[void](Read-Host 'Enter')}
+    else {'{"Fail":"조회 실패"}'}
+}
