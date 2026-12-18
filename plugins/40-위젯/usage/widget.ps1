@@ -97,6 +97,23 @@ function Mini-Text($parent,$text,$width,$color='#FAFAFA'){
     $t.VerticalAlignment='Center';$t.TextTrimming='CharacterEllipsis'
     Put $parent $t
 }
+# 설치 폴더의 아이콘을 한 번만 읽고 원본 파일 잠금을 해제한다.
+$serviceIcons=@{}
+$iconFiles=@{Claude='claude.png';GPT='codex.png';Anti='ag.png'}
+foreach($key in $iconFiles.Keys){
+    $path=Join-Path $PSScriptRoot ('icons\'+$iconFiles[$key])
+    try {
+        $image=New-Object Windows.Media.Imaging.BitmapImage
+        $image.BeginInit()
+        $image.CacheOption='OnLoad'
+        $image.UriSource=[uri]$path
+        $image.EndInit()
+        $image.Freeze()
+        $serviceIcons[$key]=$image
+    } catch {
+        if($TestUI){throw}
+    }
+}
 function Draw-Mini {
     $stack.Children.Clear()
     $now=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9))
@@ -108,11 +125,23 @@ function Draw-Mini {
         Put $stack $row
         $badge=New-Object Windows.Controls.StackPanel
         $badge.VerticalAlignment='Center';Put $row $badge
-        $tag=switch($entry.service){Claude {'CL'} GPT {'GPT'} Anti {'AG'}}
-        $hue=switch($entry.service){Claude {'#FFAA7D'} GPT {'#72E6C6'} Anti {'#A9BCFF'}}
-        Mini-Text $badge $tag 47 $hue
+        $badge.Width=47
+        $badge.Margin='0,0,2,0'
+        if($serviceIcons[$entry.service]){
+            $icon=New-Object Windows.Controls.Image
+            $icon.Width=18;$icon.Height=18
+            $icon.Source=$serviceIcons[$entry.service]
+            [Windows.Media.RenderOptions]::SetBitmapScalingMode($icon,'HighQuality')
+            [Windows.Automation.AutomationProperties]::SetName($icon,$names[$entry.service])
+            Put $badge $icon
+        }else{
+            Mini-Text $badge $names[$entry.service] 47
+        }
         if($entry.alias -ne $names[$entry.service]){Mini-Text $badge $entry.alias 47}
         elseif($data.Plan){Mini-Text $badge $data.Plan 47}
+        foreach($child in $badge.Children){
+            if($child -is [Windows.Controls.TextBlock]){$child.TextAlignment='Center'}
+        }
         $detail=New-Object Windows.Controls.StackPanel
         $detail.VerticalAlignment='Center';Put $row $detail
         if(!$data.Rows){
@@ -302,6 +331,17 @@ if ($TestUI){
         $S.data[$sample.id]=@{Rows=@(@{Name='5시간';Pct=30;Reset=[datetimeoffset]::Now.AddHours(2)},@{Name='7일';Pct=95;Reset=[datetimeoffset]::Now.AddDays(3)})}
     }
     Invoke-Choice widget
+    $mini.UpdateLayout()
+    for($i=0;$i -lt $A.Count;$i++){
+        $icon=$stack.Children[$i].Children[0].Children[0]
+        if($icon -isnot [Windows.Controls.Image] -or $icon.Source.PixelWidth -lt 18 -or $icon.Source.UriSource.LocalPath -ne (Join-Path $PSScriptRoot ('icons\'+$iconFiles[$A[$i].service]))){throw 'service icon'}
+    }
+    $shot=New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$mini.ActualWidth),([int]$mini.ActualHeight),96,96,([Windows.Media.PixelFormats]::Pbgra32)
+    $shot.Render($mini)
+    $png=New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($shot))
+    $output=[IO.File]::Create((Join-Path $env:TEMP 'school-ai-mini-icons.png'))
+    try{$png.Save($output)}finally{$output.Dispose()}
     if(!$mini.IsVisible -or $w.IsVisible -or $stack.Children.Count -ne 6){throw 'compact'}
     $mini.ContextMenu.Items[1].RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))
     if(!$w.IsVisible -or $mini.IsVisible){throw 'manage'}
