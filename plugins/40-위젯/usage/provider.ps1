@@ -85,8 +85,10 @@ function Get-CodexUsage($login) {
         if ($rl.limit_reached) { $note = '한도 도달' }
         return @{ Rows = @($rows); Note = $note }
     } catch {
-        if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -in 401, 403) {
-            return @{ Fail = '다시 로그인해 주세요' }
+        switch([int]$_.Exception.Response.StatusCode){
+            401 {return @{Fail='인증 만료 (401) · 다시 로그인'}}
+            403 {return @{Fail='접근 거절 (403)'}}
+            429 {return @{Rest=$true}}
         }
         return $null
     }
@@ -97,6 +99,18 @@ function Get-CodexUsage($login) {
 
 function Read-Provider {
     if (!$id -or !$service) {throw 'missing'}
+    $links=Join-Path $base 'links.json'
+    $linked=$false
+    if(Test-Path -LiteralPath $links){
+        $link=(Get-Content $links -Raw -Encoding UTF8|ConvertFrom-Json).$id
+        if($link){
+            $patterns=@{Claude='^\.claude\z';GPT='^claude-usage-widget\\codex-(personal|business)\z';Anti='^claude-usage-widget\\private-[a-z0-9_-]{1,32}\z'}
+            if($link.service -ne $service -or $link.relative -isnot [string] -or $link.relative -notmatch $patterns[$service]){throw 'link'}
+            $homeDir=Join-Path $HOME $link.relative
+            $linked=$true
+            if(!(Test-Path -LiteralPath $homeDir)){return @{Fail='기존 로그인 폴더 확인 필요'}}
+        }
+    }
     if (!(Test-Path $homeDir)) {
         if (!$login) {return @{Fail='로그인 필요'}}
         [void][IO.Directory]::CreateDirectory($homeDir)
@@ -106,7 +120,7 @@ function Read-Provider {
         if ($service -eq 'Anti') {& cipher.exe /E $homeDir | Out-Null}
     }
     $dir=Get-Item -LiteralPath $homeDir
-    if (!$dir.GetAccessControl().AreAccessRulesProtected -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw 'acl'}
+    if ((!$linked -and !$dir.GetAccessControl().AreAccessRulesProtected) -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw 'acl'}
     switch ($service) {
         Claude {
             $env:CLAUDE_CONFIG_DIR=$homeDir
@@ -124,6 +138,10 @@ function Read-Provider {
             if ($login) {& $exe login | Out-Host;return}
             $account=Get-CodexLogin (Join-Path $homeDir 'auth.json')
             if (!$account) {return @{Fail='개인 또는 비즈니스로 로그인 필요'}}
+            if($linked){
+                $active=Get-CodexLogin (Join-Path $HOME '.codex\auth.json')
+                if($active -and $active.Tokens.account_id -eq $account.Tokens.account_id -and $active.AccountType -eq $account.AccountType){$account=$active}
+            }
             $result=Get-CodexUsage $account
             if ($result) {$result.Plan=if ($account.AccountType -eq 'business') {'비즈니스'} else {'개인'}}
             return $result
@@ -142,6 +160,8 @@ function Read-Provider {
             if ($login) {& $exe login | Out-Host;return}
             $r=& (Join-Path $PSScriptRoot 'ag-query.ps1') -Executable $exe
             if ($r.Rows) {return @{Rows=$r.Rows}}
+            if ($r -eq 'changed') {return @{Fail='계정 전환 중 · 조회 실패'}}
+            if ($r -eq 'empty') {return @{Fail='사용량 한도 응답 없음'}}
             if ($r -eq 'login') {return @{Fail='로그인 필요'}}
         }
     }

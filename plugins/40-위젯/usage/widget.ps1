@@ -16,6 +16,7 @@ function Read-List {
 }
 Read-List
 $S=@{mode='setup';service='';editing='';data=@{};next=@{};jobs=@{};login=@{}}
+. (Join-Path $PSScriptRoot 'state.ps1')
 $names=[ordered]@{Claude='Claude';GPT='GPT';Anti='Antigravity'}
 $colors=@{Claude='#C7522B';GPT='#087F70';Anti='#5464CC'}
 $ink='#182738';$muted='#53667B';$blue='#2555BB'
@@ -57,7 +58,7 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AI 사용량 위젯" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="244" SizeToContent="Height" Background="Transparent" AllowsTransparency="True" Topmost="True" FontFamily="Malgun Gothic" UseLayoutRounding="True">
 <Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><MenuItem Header="표시할 계정"/>
 <MenuItem Header="위젯 크기"><MenuItem Header="크게"/><MenuItem Header="작게"/><MenuItem Header="원래 크기"/></MenuItem>
-<Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
+<MenuItem Header="AI 업무 분담"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
 <Border CornerRadius="8" Background="#F718181B" Padding="8,5"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></Border>
 </Window>
 "@)
@@ -86,7 +87,7 @@ $mini.Add_MouseLeftButtonDown({param($sender,$event)
 })
 $mini.ContextMenu.Items[0].Add_Click({Invoke-Choice refresh})
 $mini.ContextMenu.Items[1].Add_Click({Invoke-Choice setup})
-$mini.ContextMenu.Items[5].Add_Click({$mini.Close()})
+$mini.ContextMenu.Items[6].Add_Click({$mini.Close()})
 $accountMenu=$mini.ContextMenu.Items[2]
 $scaleMenu=$mini.ContextMenu.Items[3]
 $scalePath=Join-Path $dir 'scale.json'
@@ -145,14 +146,22 @@ function Build-AccountMenu {
             if(!$record.hidden -and @($A|Where-Object {!$_.hidden}).Count -le 1){Sync-AccountMenu;return}
             $record|Add-Member -NotePropertyName hidden -NotePropertyValue (!$record.hidden) -Force
             Save-List
+            $key=$record.id
+            if($record.hidden){
+                if($S.jobs[$key]){Remove-Job $S.jobs[$key] -Force;$S.jobs.Remove($key)}
+                if($S.pick -eq $key){$S.pick='off';Write-State $pickPath @{choice='off'}}
+                if($S.data[$key].Rows -and $S.data[$key].Fail -notlike '조회 제한*'){$S.data[$key]|Add-Member -NotePropertyName Fail -NotePropertyValue '조회 중지' -Force}
+            }elseif($S.data[$key].Fail -notlike '조회 제한*'){$S.next.Remove($key)}
+            Save-State
             Sync-AccountMenu
+            Build-PickMenu
             Draw-Mini
         })
         [void]$accountMenu.Items.Add($opt)
     }
     Sync-AccountMenu
 }
-$mini.ContextMenu.Add_Opened({Build-AccountMenu})
+$mini.ContextMenu.Add_Opened({Build-AccountMenu;Build-PickMenu})
 $mini.Add_Closed({$S.quit=$true;if(!$TestUI){[Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()}})
 $w.Add_Closing({param($sender,$event)
     if($S.quit){return}
@@ -240,6 +249,11 @@ function Draw-Mini {
         }
         if($data.Fail){Mini-Text $detail "이전 기록  $($data.Checked)" 162 '#FACC15'}
     }
+    if($S.pick -ne 'off'){
+        $winner=Get-Recommendation
+        $label=if($winner){"$($names[$winner.service]) · $($winner.alias)"}else{'추천 가능한 계정 없음'}
+        Mini-Text $stack "맡길 AI  ▶  $label" 211 '#C9DBFF'
+    }
 }
 function Refresh-Window {
     if($S.mode -eq 'widget'){
@@ -298,6 +312,7 @@ function Show-Entry($entry,$p){
     if($display -eq $data.Plan){$plan=''}
     Caption $p "$display$plan"  15 $colors[$k] $true
     if($S.login[$id]){Caption $p '브라우저에서 로그인해 주세요.'}
+    elseif($entry.hidden){Caption $p '숨김 · 조회 중지' 12 $muted}
     elseif($data.Rows){
         if($data.Fail){Caption $p "$($data.Fail) · 이전 기록" 12 '#9F440A'}
         Caption $p ("{0} 조회" -f $data.Checked) 11 $muted
@@ -315,7 +330,9 @@ function Show-Entry($entry,$p){
     if($S.mode -eq 'setup'){
         $r=Row $p
         Btn $r '별칭 변경' edit $id
-        if(!$S.login[$id]){Btn $r '다시 로그인' login $id;Btn $r '목록에서 빼기' remove $id '#FAEBEE' '#AE3048'}
+        if(!$S.login[$id]){Btn $r '다시 로그인' login $id
+            if(!$S.links -or !$S.links.$id){Btn $r '목록에서 빼기' remove $id '#FAEBEE' '#AE3048'}
+        }
     }
 }
 function Invoke-Choice($cmd,$value){
@@ -340,19 +357,30 @@ function Invoke-Choice($cmd,$value){
         login {
             if($S.login[$value]){return}
             if($S.jobs[$value]){Remove-Job $S.jobs[$value] -Force;$S.jobs.Remove($value)}
-            $S.data.Remove($value)
+            $S.data.Remove($value);Save-State
             if(!$TestUI){
                 $S.login[$value]=Start-Process "$PSHOME\powershell.exe" -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$provider+'" '+$entry.service+' '+$entry.id+' -login') -PassThru
             }
         }
         remove {
-            if(!$TestUI -and [Windows.MessageBox]::Show($w,'목록에서 빼면 사용량 조회가 중지됩니다. 이 PC에 저장된 로그인 파일은 남습니다. 계속할까요?','계정 관리','YesNo') -ne 'Yes'){return}
+            if(!$entry -or ($S.links -and $S.links.$value)){return}
+            $answer='No'
+            if(!$TestUI){
+                $answer=[Windows.MessageBox]::Show($w,"$($entry.alias) 계정을 목록에서 뺄 때 위젯 전용 로그인 파일도 삭제할까요?"+[Environment]::NewLine+'예 = 파일도 삭제 / 아니요 = 파일 유지 / 취소 = 변경 없음','계정 관리','YesNoCancel','Question','Cancel')
+                if($answer -eq 'Cancel'){return}
+            }
             if($S.jobs[$value]){Remove-Job $S.jobs[$value] -Force;$S.jobs.Remove($value)}
+            if($answer -eq 'Yes'){
+                try{Remove-WidgetLogin $entry}catch{[void][Windows.MessageBox]::Show('파일 삭제 실패 · 계정을 유지합니다.');return}
+            }
             $A.Remove($entry);Ensure-VisibleAccount;Save-List
+            $S.data.Remove($value)
+            if($S.pick -eq $value){$S.pick='off';Write-State $pickPath @{choice='off'}}
+            Save-State
         }
         setup {$S.mode='setup'}
         widget {$S.mode='widget'}
-        refresh {$S.next.Clear()}
+        refresh {foreach($rec in $A){if($S.data[$rec.id].Fail -notlike '조회 제한*'){$S.next.Remove($rec.id)}}}
     }
     Refresh-Window
 }
@@ -364,24 +392,27 @@ function Check-Accounts {
             if(!$S.login[$id].HasExited){continue}
             $S.login.Remove($id);$S.next.Remove($id);$changed=$true
         }
+        if($entry.hidden){continue}
         $job=$S.jobs[$id]
         if($job){
             if($job.State -in 'Running','NotStarted' -and $job.PSBeginTime -gt (Get-Date).AddSeconds(-75)){continue}
+            $timedOut=$job.State -in 'Running','NotStarted'
             try {$data=Receive-Job $job -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop}catch{$data=$null}
             Remove-Job $job -Force;$S.jobs.Remove($id)
-            if(!$data){$data=@{Fail='조회 실패 · 다시 로그인하거나 새로고침하세요.'}}
+            if($timedOut){$data=@{Fail='시간 초과'}}elseif(!$data){$data=@{Fail='조회 실패'}}
             if($data.Rows){
                 $data|Add-Member Checked (Get-Date -Format 'MM/dd HH:mm')
             } elseif($S.data[$id].Rows){
                 $data=@{Fail=$data.Fail;Rows=$S.data[$id].Rows;Plan=$S.data[$id].Plan;Checked=$S.data[$id].Checked}
             }
             $S.data[$id]=$data
-            $S.next[$id]=(Get-Date).AddSeconds($(if($data.Fail -like '조회 제한*'){300}else{120}))
+            $S.next[$id]=(Get-Date).AddSeconds((Get-Delay $entry $data.Fail))
             $changed=$true
         }
         if($S.next[$id] -gt (Get-Date) -or $S.jobs.Count -ge 3){continue}
         $S.jobs[$id]=Start-Job -ScriptBlock {param($path,$k,$key) & $path $k $key} -ArgumentList $provider,$entry.service,$id
     }
+    if($changed){Save-State}
     if($changed -and $S.mode -ne 'add'){Refresh-Window}
 }
 function Start-Display {
@@ -419,7 +450,33 @@ if ($TestUI){
     $mini.UpdateLayout()
     if($accountMenu.Items.Count -ne 6){throw 'menu open'}
     $mini.ContextMenu.IsOpen=$false
+    $pickMenu=$mini.ContextMenu.Items[4]
+    if($S.pick -ne 'off' -or $pickMenu.Items.Count -ne 6){throw 'default pick'}
+    Test-Click $pickMenu.Items[1]
+    if(!(Get-Recommendation) -or $stack.Children.Count -ne 7){throw 'auto pick'}
+    Test-Click $pickMenu.Items[3]
+    if((Get-Recommendation).id -ne $A[3].id){throw 'manual pick'}
+    $before=$S.data;$S.data=@{}
+    Read-State
+    if($S.data.Count -ne 6 -or (Get-Recommendation) -or !$S.data[$first].Fail){throw 'cache restore'}
+    $S.data=$before
+    Test-Click $pickMenu.Items[0]
+    foreach($delay in 15,30,120){if((Get-Delay $A[0] '통신 실패') -ne $delay){throw 'retry'}}
+    if((Get-Delay $A[0] '조회 제한') -ne 300){throw 'throttle'}
+    foreach($rec in $A[0,2,4]){
+        $path=Join-Path $dir $rec.id
+        $leaf=@{Claude='.credentials.json';GPT='auth.json';Anti='.gemini\antigravity-cli\antigravity-oauth-token'}[$rec.service]
+        $target=Join-Path $path $leaf
+        [void][IO.Directory]::CreateDirectory((Split-Path $target))
+        Set-Content $target 'fixture'
+        Set-Content "$path\keep.txt" 'fixture'
+        Remove-WidgetLogin $rec
+        if((Test-Path $target) -or !(Test-Path "$path\keep.txt")){throw 'login removal'}
+    }
     foreach($i in 0..4){Test-Click $accountMenu.Items[$i]}
+    $S.next[$A[5].id]=(Get-Date).AddMinutes(1)
+    Check-Accounts
+    if($S.jobs.Count){throw 'hidden requests'}
     if($stack.Children.Count -ne 1 -or $accountMenu.Items[5].IsEnabled){throw 'last visible'}
     Test-Click $accountMenu.Items[5]
     if($stack.Children.Count -ne 1){throw 'last hidden'}
@@ -470,9 +527,14 @@ if ($TestUI){
 }
 $single=New-Object Threading.Mutex($false,'Local\SchoolAIUsage')
 if(!$single.WaitOne(0)){[void][Windows.MessageBox]::Show('이미 사용량 위젯이 열려 있습니다.');return}
+Read-State
 Start-Display
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[timespan]::FromSeconds(1)
-$timer.Add_Tick({Check-Accounts})
+$timer.Add_Tick({
+    Check-Accounts
+    $minute=[datetime]::UtcNow.ToString('yyyyMMddHHmm')
+    if($minute -ne $S.minute -and $S.mode -eq 'widget'){$S.minute=$minute;Draw-Mini}
+})
 $timer.Start()
 try{[Windows.Threading.Dispatcher]::Run()}finally{$timer.Stop();foreach($j in $S.jobs.Values){Remove-Job $j -Force}}
