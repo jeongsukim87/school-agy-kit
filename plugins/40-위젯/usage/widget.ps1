@@ -259,7 +259,8 @@ function Draw-Mini {
             $reset=''
             if($line.Reset){
                 $dt=([DateTimeOffset]$line.Reset).ToOffset($now.Offset)
-                $reset=if($dt -le $now){'초기화'}elseif($dt.Date -eq $now.Date){$dt.ToString('HH:mm')}else{$dt.ToString('MM\/dd')}
+                $reset=if($dt -le $now){'초기화'}else{$dt.ToString('HH:mm')}
+                $row.ToolTip+=[Environment]::NewLine+"$($line.Name) 초기화  "+$dt.ToString('yyyy-MM-dd HH:mm')
             }
             Mini-Text $band $reset 38 '#B7BBC5'
         }
@@ -337,7 +338,7 @@ function Show-Entry($entry,$p){
             $rt=''
             if($line.Reset){
                 $kst=[timespan]::FromHours(9);$dt=([datetimeoffset]$line.Reset).ToOffset($kst);$now=[datetimeoffset]::UtcNow.ToOffset($kst)
-                $rt=if($dt -le $now){'초기화됨'}elseif($dt.Date -eq $now.Date){$dt.ToString('HH:mm')}else{$dt.ToString('MM/dd')}
+                $rt=if($dt -le $now){'초기화됨'}else{$dt.ToString('MM\/dd HH:mm')}
             }
             Caption $p ("{0}     {1:N0}% 사용       {2}" -f $line.Name,$pct,$rt) 12
             $bar=New-Object Windows.Controls.ProgressBar;$bar.Height=6;$bar.Value=$pct;$bar.Foreground=$colors[$k];$bar.Margin='0,0,0,6';Put $p $bar
@@ -444,14 +445,22 @@ if ($TestUI){
     if($A.Count -ne 6 -or @($A.id|Select-Object -Unique).Count -ne 6){throw 'IDs'}
     $first=$A[0].id;Invoke-Choice edit $first;$S.box.Text='개인';Invoke-Choice save
     if($A[0].id -ne $first -or $A[0].alias -ne '개인'){throw 'rename'}
+    $tomorrow=[datetimeoffset]::UtcNow.ToOffset([timespan]::FromHours(9))
+    $tomorrow=$tomorrow.AddDays(1).AddHours(-$tomorrow.Hour).AddMinutes(7-$tomorrow.Minute)
     foreach($sample in $A){
-        $S.data[$sample.id]=@{Rows=@(@{Name='5시간';Pct=30;Reset=[datetimeoffset]::Now.AddHours(2)},@{Name='7일';Pct=95;Reset=[datetimeoffset]::Now.AddDays(3)})}
+        $S.data[$sample.id]=@{Rows=@(@{Name='5시간';Pct=30;Reset=$tomorrow},@{Name='7일';Pct=95;Reset=$tomorrow.AddDays(3).AddHours(18)})}
     }
     Invoke-Choice widget
     $mini.UpdateLayout()
     for($i=0;$i -lt $A.Count;$i++){
         $icon=$stack.Children[$i].Children[0].Children[0]
         if($icon -isnot [Windows.Controls.Image] -or $icon.Source.PixelWidth -lt 18 -or $icon.Source.UriSource.LocalPath -ne (Join-Path $PSScriptRoot ('icons\'+$iconFiles[$A[$i].service]))){throw 'service icon'}
+    }
+    $sampleRow=$stack.Children[0]
+    $bands=$sampleRow.Children[1].Children
+    if($bands[0].Children[3].Text -ne '00:07' -or $bands[1].Children[3].Text -ne '18:07'){throw '24 hour reset'}
+    foreach($line in $S.data[$first].Rows){
+        if(!$sampleRow.ToolTip.Contains($line.Reset.ToString('yyyy-MM-dd HH:mm'))){throw 'reset tooltip'}
     }
     $shot=New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$mini.ActualWidth),([int]$mini.ActualHeight),96,96,([Windows.Media.PixelFormats]::Pbgra32)
     $shot.Render($mini)
