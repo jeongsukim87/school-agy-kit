@@ -123,25 +123,34 @@ function Install-WidgetFold {
 
     $apply = @('-C', $Folder, 'apply', '--ignore-space-change', '--whitespace=nowarn')
     $labelPatch = Join-Path $Assets 'fold-label.patch'
-    if (-not (Test-Path -LiteralPath $labelPatch -PathType Leaf)) { return $false }
-    if ($code.Contains('def build_chip(')) {
-        $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $labelPatch))
-        return ($reverse.ExitCode -eq 0)
+    $palettePatch = Join-Path $Assets 'palette.patch'
+    foreach ($asset in @($labelPatch, $palettePatch)) {
+        if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { return $false }
     }
-    if ($code.Contains('def toggle_fold(') -or $code.Contains('def set_folded(') -or $code.Contains('shortcut_folded')) {
-        # 기존 접기 패치가 정확히 일치하는 설치만 업그레이드한다.
-        $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $patch))
+    # 기존 설치는 마지막으로 적용된 패치를 확인한 후 이어서 설치한다.
+    $pending = @($patch, $labelPatch, $palettePatch)
+    $previous = $null
+    if ($code.Contains('self.swatches =')) {
+        $previous = $palettePatch
+        $pending = @()
+    } elseif ($code.Contains('def build_chip(')) {
+        $previous = $labelPatch
+        $pending = @($palettePatch)
+    } elseif ($code.Contains('def toggle_fold(') -or $code.Contains('def set_folded(') -or $code.Contains('shortcut_folded')) {
+        $previous = $patch
+        $pending = @($labelPatch, $palettePatch)
+    }
+    if ($previous) {
+        $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $previous))
         if ($reverse.ExitCode -ne 0) { return $false }
-    } else {
-        $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $patch))
+    }
+    foreach ($next in $pending) {
+        $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $next))
         if ($check.ExitCode -ne 0) { return $false }
-        $update = Invoke-InstallCommand $GitPath ($apply + @('--', $patch))
+        $update = Invoke-InstallCommand $GitPath ($apply + @('--', $next))
         if ($update.ExitCode -ne 0) { return $false }
     }
-    $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $labelPatch))
-    if ($check.ExitCode -ne 0) { return $false }
-    $update = Invoke-InstallCommand $GitPath ($apply + @('--', $labelPatch))
-    return ($update.ExitCode -eq 0 -and [IO.File]::ReadAllText($entry).Contains('def build_chip('))
+    return [IO.File]::ReadAllText($entry).Contains('self.swatches =')
 }
 
 function Read-InstalledPlugins {

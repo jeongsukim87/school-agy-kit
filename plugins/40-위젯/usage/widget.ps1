@@ -64,7 +64,7 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 <Button Name="foldButton" DockPanel.Dock="Right" Width="20" MinHeight="26" Cursor="Hand" ToolTip="접기" Content="▶">
 <Button.Template><ControlTemplate TargetType="Button">
 <Border Name="surface" Background="Transparent" CornerRadius="8">
-<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="#BFC1CC" TextElement.FontSize="11"/>
+<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="11"/>
 </Border>
 <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Background" Value="#20FFFFFF"/></Trigger></ControlTemplate.Triggers>
 </ControlTemplate></Button.Template>
@@ -84,20 +84,36 @@ $chip=[Windows.Markup.XamlReader]::Parse(@"
 "@)
 $foldPath=Join-Path $dir 'fold.json'
 $S.folded=$false
-$themes=[ordered]@{'검정'='#202024';'남색'='#182D49';'청록'='#103C3A';'자두색'='#412540';'갈색'='#402C24'}
+$themes=[ordered]@{'검정'='#202024';'남색'='#182D49';'청록'='#103C3A';'자두색'='#412540';'갈색'='#402C24';'로즈'='#762D50';'하늘'='#D3E9FF';'민트'='#C5F2E3';'라벤더'='#E5DAFF';'크림'='#FFF1C6';'살구'='#FFDCC6';'핑크'='#FFD3E5'}
 $themePath=Join-Path $dir 'background.json'
 $themeMenu=$mini.ContextMenu.Items[6]
 function Set-Background($name,[switch]$loading){
     if(!$name -or !$themes.Contains($name)){$name='검정'}
     $mini.Content.Background=$themes[$name]
-    foreach($item in $themeMenu.Items){$item.IsChecked=$item.Header -eq $name}
-    if(!$loading){Write-State $themePath @{name=$name}}
+    $S.light=$mini.Content.Background.Color.R -gt 160
+    if($S.light){
+        $S.ink='#212333';$S.hint='#464558';$S.warning='#793800';$S.accent='#214579'
+        $S.track='#B7B6C2';$S.good='#006C46';$S.bad='#B21737';$S.dim='#535566'
+    }else{
+        $S.ink='#FAFAFA';$S.hint='#D4D4DF';$S.warning='#FFDA66';$S.accent='#C9DBFF'
+        $S.track='#575766';$S.good='#52DF91';$S.bad='#FF8585';$S.dim='#B7BBC5'
+    }
+    $foldButton.Foreground=$S.hint
+    $chip.Children[0].Fill=$S.good
+    $chip.Children[1].Foreground=$S.ink
+    $chip.Children[2].Stroke=$S.hint
+    foreach($item in $themeMenu.Items){$item.IsChecked=$item.Tag -eq $name}
+    if(!$loading){Write-State $themePath @{name=$name};Draw-Mini}
 }
 foreach($name in $themes.Keys){
     $choice=New-Object Windows.Controls.MenuItem
-    $choice.Header=$name
+    $swatch=New-Object Windows.Controls.Border
+    $swatch.Width=82;$swatch.Height=17;$swatch.CornerRadius='4'
+    $swatch.Background=$themes[$name];$swatch.BorderBrush='#30000000';$swatch.BorderThickness='1'
+    $choice.Header=$swatch;$choice.Tag=$name;$choice.ToolTip=$name
+    [Windows.Automation.AutomationProperties]::SetName($choice,$name)
     $choice.IsCheckable=$true
-    $choice.Add_Click({param($sender,$event) Set-Background $sender.Header})
+    $choice.Add_Click({param($sender,$event) Set-Background $sender.Tag})
     [void]$themeMenu.Items.Add($choice)
 }
 try{$themeName=(Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name}catch{$themeName='검정'}
@@ -313,7 +329,7 @@ $w.Add_Closing({param($sender,$event)
     if($A.Count){$event.Cancel=$true;Invoke-Choice widget}
     else {$S.quit=$true;$mini.Close()}
 })
-function Mini-Text($parent,$text,$width,$color='#FAFAFA'){
+function Mini-Text($parent,$text,$width,$color=$S.ink){
     $t=New-Object Windows.Controls.TextBlock
     $t.Text=$text;$t.Width=$width;$t.FontSize=11;$t.Foreground=$color
     $t.VerticalAlignment='Center';$t.TextTrimming='CharacterEllipsis'
@@ -361,7 +377,12 @@ function Draw-Mini {
             $icon.Source=$serviceIcons[$entry.service]
             [Windows.Media.RenderOptions]::SetBitmapScalingMode($icon,'HighQuality')
             [Windows.Automation.AutomationProperties]::SetName($icon,$names[$entry.service])
-            Put $badge $icon
+            if($S.light -and $entry.service -eq 'GPT'){
+                $plate=New-Object Windows.Controls.Border
+                $plate.Background='#30323A';$plate.CornerRadius='5';$plate.Padding='1'
+                $plate.HorizontalAlignment='Center';$plate.Child=$icon
+                Put $badge $plate
+            }else{Put $badge $icon}
         }else{
             Mini-Text $badge $names[$entry.service] 47
         }
@@ -374,20 +395,20 @@ function Draw-Mini {
         $detail.VerticalAlignment='Center';Put $row $detail
         if(!$data.Rows){
             $reason=if($S.login[$id]){'로그인 중…'}elseif($data.Fail){$data.Fail}else{'조회 중…'}
-            Mini-Text $detail $reason 159 '#D4D4D8'
+            Mini-Text $detail $reason 159 $S.hint
             continue
         }
         foreach($line in $data.Rows){
             $band=New-Object Windows.Controls.StackPanel
             $band.Orientation='Horizontal';$band.Height=19;Put $detail $band
             $pct=[Math]::Min(100.0,[Math]::Max(0.0,[double]$line.Pct))
-            $fg=if($data.Fail){'#99999F'}else{'#FAFAFA'}
+            $fg=if($data.Fail){$S.dim}else{$S.ink}
             Mini-Text $band $line.Name 34 $fg
             $track=New-Object Windows.Controls.Border
-            $track.Width=53;$track.Height=7;$track.Background='#494950';$track.Margin='0,0,5,0'
+            $track.Width=53;$track.Height=7;$track.Background=$S.track;$track.Margin='0,0,5,0'
             $bar=New-Object Windows.Controls.Border
             $bar.Width=53*$pct/100;$bar.HorizontalAlignment='Left'
-            $bar.Background=if($data.Fail){'#85858F'}elseif($pct -ge 90){'#FF6262'}elseif($pct -ge 70){'#FACC15'}else{'#52DF91'}
+            $bar.Background=if($data.Fail){$S.dim}elseif($pct -ge 90){$S.bad}elseif($pct -ge 70){$S.warning}else{$S.good}
             $track.Child=$bar;Put $band $track
             Mini-Text $band ('{0:N0}%' -f $pct) 35 $fg
             $reset=''
@@ -396,14 +417,14 @@ function Draw-Mini {
                 $reset=Format-MiniReset $dt $now
                 $row.ToolTip+=[Environment]::NewLine+"$($line.Name) 초기화  "+$dt.ToString('yyyy-MM-dd HH:mm')
             }
-            Mini-Text $band $reset 38 '#B7BBC5'
+            Mini-Text $band $reset 38 $S.hint
         }
-        if($data.Fail){Mini-Text $detail "이전 기록  $($data.Checked)" 162 '#FACC15'}
+        if($data.Fail){Mini-Text $detail "이전 기록  $($data.Checked)" 162 $S.warning}
     }
     if($S.pick -ne 'off'){
         $winner=Get-Recommendation
         $label=if($winner){"$($names[$winner.service]) · $($winner.alias)"}else{'추천 가능한 계정 없음'}
-        Mini-Text $stack "맡길 AI  ▶  $label" 211 '#C9DBFF'
+        Mini-Text $stack "맡길 AI  ▶  $label" 211 $S.accent
     }
 }
 function Refresh-Window {
@@ -623,10 +644,12 @@ if ($TestUI){
     if($stack.Children.Count -ne 6 -or [math]::Abs($mini.Left+$mini.Width-$edge) -gt 1){throw 'folded refresh'}
     foreach($option in $themeMenu.Items){
         Test-Click $option
-        if(!$option.IsChecked -or $mini.Content.Background.Color.ToString() -ne ('#FF'+$themes[$option.Header].Substring(1))){throw 'background'}
+        if(!$option.IsChecked -or $mini.Content.Background.Color.ToString() -ne ('#FF'+$themes[$option.Tag].Substring(1))){throw 'background'}
     }
-    if((Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name -ne '갈색'){throw 'saved color'}
+    if((Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name -ne '핑크'){throw 'saved color'}
+    if(!$S.light -or $chip.Children[1].Foreground.Color.R -gt 80 -or $stack.Children[0].Children[1].Children[0].Children[0].Foreground.Color.R -gt 80){throw 'pink contrast'}
     Set-Background '검정'
+    if($S.light -or $chip.Children[1].Foreground.Color.R -lt 200){throw 'dark contrast'}
     $realProvider=$provider
     $provider=Join-Path $dir 'fake-provider.ps1'
     Set-Content $provider -Value '''{"Rows":[{"Name":"5시간","Pct":42,"Reset":null}]}''' -Encoding UTF8

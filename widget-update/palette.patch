@@ -1,0 +1,121 @@
+--- a/widget/바로가기위젯.pyw
++++ b/widget/바로가기위젯.pyw
+@@ -274,5 +274,5 @@
+         st = load_state()
+         self.root = tk.Tk()
+-        self.bar_bg, self.hover_bg = "#202024", "#3f3f46"
++        self.bar_bg, self.hover_bg = "#202024", "#17171C"
+         self.root.overrideredirect(True)
+         self.root.attributes("-topmost", True)
+@@ -366,11 +366,21 @@
+     def build_chip(self, bar, st):
+         self.bar = bar
+-        self.palette = {"검정": "#202024", "남색": "#182D49", "청록": "#103C3A",
+-                        "자두색": "#412540", "갈색": "#402C24"}
++        self.palette = {
++            "검정": "#202024", "남색": "#182D49", "청록": "#103C3A",
++            "자두색": "#412540", "갈색": "#402C24", "로즈": "#762D50",
++            "하늘": "#D3E9FF", "민트": "#C5F2E3", "라벤더": "#E5DAFF",
++            "크림": "#FFF1C6", "살구": "#FFDCC6", "핑크": "#FFD3E5",
++        }
+         name = st.get("shortcut_background", "검정")
+         self.theme = tk.StringVar(value=name if name in self.palette else "검정")
+         colors = tk.Menu(self.m, tearoff=0)
+-        for label in self.palette:
+-            colors.add_radiobutton(label=label, variable=self.theme, value=label, command=self.change_background)
++        self.swatches = []
++        u = self.root.winfo_fpixels("1i") / 96
++        w, h = round(82*u), round(17*u)
++        for label, color in self.palette.items():
++            swatch = tk.PhotoImage(master=self.root, width=w, height=h)
++            swatch.put(color, to=(0, 0, w, h))
++            self.swatches.append(swatch)
++            colors.add_radiobutton(image=swatch, variable=self.theme, value=label, command=self.change_background)
+         self.m.insert_cascade(0, label="배경색", menu=colors)
+         self.chip_drag = None
+@@ -380,7 +390,7 @@
+         c = self.chip = tk.Canvas(self.root, width=round(96*u), height=round(28*u),
+                                   borderwidth=0, highlightthickness=0, cursor="hand2")
+-        c.create_oval(10*u, 10.5*u, 17*u, 17.5*u, fill="#74B9FF", outline="")
+-        c.create_text(48*u, 14*u, text="바로가기", fill="#F4F4F5", font=("Malgun Gothic", -round(12*u), "bold"))
+-        c.create_line(86*u, 10*u, 82*u, 14*u, 86*u, 18*u, fill="#BDC3CE",
++        self.chip_dot = c.create_oval(10*u, 10.5*u, 17*u, 17.5*u, fill="#74B9FF", outline="")
++        self.chip_title = c.create_text(48*u, 14*u, text="바로가기", fill="#F4F4F5", font=("Malgun Gothic", -round(12*u), "bold"))
++        self.chip_arrow = c.create_line(86*u, 10*u, 82*u, 14*u, 86*u, 18*u, fill="#BDC3CE",
+                       width=round(1.5*u), joinstyle="round", capstyle="round")
+         c.bind("<ButtonPress-1>", self.chip_press)
+@@ -392,11 +402,39 @@
+         self.change_background(False)
+ 
++    def readable(self, color):
++        # 원래 색상에서 검정 또는 흰색 쪽으로 옮겨 배경과의 명암비를 확보한다.
++        def luminance(rgb):
++            values = [n / 255 for n in rgb]
++            linear = [v/12.92 if v <= 0.04045 else ((v+0.055)/1.055)**2.4 for v in values]
++            return sum(v*k for v, k in zip(linear, (0.2126, 0.7152, 0.0722)))
++        rgb = [n//257 for n in self.root.winfo_rgb(color)]
++        bg = luminance([n//257 for n in self.root.winfo_rgb(self.bar_bg)])
++        target = 0 if bg > 0.18 else 255
++        for step in range(21):
++            sample = [round(v + (target-v)*step/20) for v in rgb]
++            fg = luminance(sample)
++            if (max(bg,fg)+0.05)/(min(bg,fg)+0.05) >= 4.5:
++                break
++        return "#%02x%02x%02x" % tuple(sample)
++
+     def change_background(self, persist=True):
+         self.bar_bg = self.palette[self.theme.get()]
+-        self.hover_bg = "#" + "".join("%02x" % (int(self.bar_bg[i:i+2], 16) + 26) for i in (1, 3, 5))
++        light = int(self.bar_bg[1:3], 16) > 160
++        self.hover_bg = "#FFFFFF" if light else "#17171C"
++        self.arrow_fg = "#444356" if light else "#C9CAD4"
++        self.chip.itemconfigure(self.chip_dot, fill="#185599" if light else "#74B9FF")
++        self.chip.itemconfigure(self.chip_title, fill="#212333" if light else "#F4F4F5")
++        self.chip.itemconfigure(self.chip_arrow, fill=self.arrow_fg)
+         def paint(w):
+             if w.winfo_class() not in ("Frame", "Label"):
+                 return
+             w.configure(bg=self.bar_bg)
++            if w.winfo_class() == "Label":
++                if w is self.arrow:
++                    w.configure(fg=self.arrow_fg)
++                else:
++                    if not hasattr(w, "_original_color"):
++                        w._original_color = w.cget("fg")
++                    w.configure(fg=self.readable(w._original_color))
+             for child in w.winfo_children():
+                 paint(child)
+@@ -535,5 +573,6 @@
+         """상태 글자는 있을 때만 막대에 붙인다 (없을 땐 빼서 단추만 남게)."""
+         if text:
+-            self.status.configure(text=text, fg=self.light_color(color))
++            self.status._original_color = self.light_color(color)
++            self.status.configure(text=text, fg=self.readable(self.status._original_color))
+             if not self.status.winfo_manager():
+                 self.status.pack(side="left")
+@@ -914,5 +953,5 @@
+         self.kw_labels = {}
+         for kw in self.keywords():
+-            lb = tk.Label(self.kwbox, text=kw + " ·", bg=self.bar_bg, fg=KW_NONE, font=("Malgun Gothic", 9, "bold"), padx=3, pady=6, cursor="hand2")
++            lb = tk.Label(self.kwbox, text=kw + " ·", bg=self.bar_bg, fg=self.readable(KW_NONE), font=("Malgun Gothic", 9, "bold"), padx=3, pady=6, cursor="hand2")
+             lb.pack(side="left")
+             lb.bind("<Button-1>", lambda e, k=kw: self.kw_click(k))
+@@ -920,4 +959,5 @@
+             lb.bind("<Enter>", lambda e, w=lb: w.configure(bg=self.hover_bg))
+             lb.bind("<Leave>", lambda e, w=lb: w.configure(bg=self.bar_bg))
++            lb._original_color = KW_NONE
+             self.kw_labels[kw] = lb
+         self.kw_paint()
+@@ -929,8 +969,10 @@
+         for kw, lb in self.kw_labels.items():
+             if not self.kw_ok or kw not in self.kw_counted:     # 아직 못 센 키워드 (방금 더한 것 포함)
+-                lb.configure(text=kw + " ·", fg=KW_NONE)
++                lb._original_color = KW_NONE
++                lb.configure(text=kw + " ·", fg=self.readable(KW_NONE))
+                 continue
+             n = len(self.kw_new(kw))
+-            lb.configure(text="%s %d" % (kw, n), fg=KW_NEW if n else KW_NONE)
++            lb._original_color = KW_NEW if n else KW_NONE
++            lb.configure(text="%s %d" % (kw, n), fg=self.readable(lb._original_color))
+ 
+     def kw_check(self):
