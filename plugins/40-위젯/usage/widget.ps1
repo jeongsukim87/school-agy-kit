@@ -150,9 +150,13 @@ function Read-MiniScale {
 function Set-Folded([bool]$value,[switch]$loading){
     if($value -eq $S.folded){return}
     if(!$loading){
-        $S.foldRight=$mini.Left+$mini.Width
-        $S.foldCenter=$mini.Top+$mini.ActualHeight/2
-        Write-State $foldPath @{folded=$value;right=$S.foldRight;center=$S.foldCenter}
+        if($value){
+            $S.expandedLeft=$mini.Left
+            $S.expandedTop=$mini.Top
+            $S.foldRight=$mini.Left+$mini.Width
+            $S.foldCenter=$mini.Top+$mini.ActualHeight/2
+        }
+        Write-State $foldPath @{folded=$value;right=$S.foldRight;center=$S.foldCenter;left=$S.expandedLeft;top=$S.expandedTop}
     }
     $S.folded=$value
     $S.placed=$true
@@ -162,7 +166,9 @@ function Set-Folded([bool]$value,[switch]$loading){
     }else{
         $usageScroll.Visibility='Visible'
         $foldButton.Content='▶';$foldButton.ToolTip='접기'
-        $mini.Left=$S.foldRight-[Math]::Ceiling(244*$S.scale)
+        $S.foldCenter=$null
+        $mini.Left=$S.expandedLeft
+        $mini.Top=$S.expandedTop
     }
     [Windows.Automation.AutomationProperties]::SetName($foldButton,$foldButton.ToolTip)
     Set-MiniScale $S.scale -loading
@@ -178,6 +184,8 @@ function Read-Fold {
         if($saved.folded -eq $true -and $null -ne $saved.right -and $null -ne $saved.center){
             $S.foldRight=[math]::Max($area.Left+20*$S.scale,[math]::Min($area.Right,[double]$saved.right))
             $S.foldCenter=[math]::Max($area.Top,[math]::Min($area.Bottom,[double]$saved.center))
+            $S.expandedLeft=if($null -ne $saved.left){[double]$saved.left}else{$mini.Left}
+            $S.expandedTop=if($null -ne $saved.top){[Math]::Max($area.Top,[double]$saved.top)}else{$mini.Top}
             Set-Folded $true -loading
         }
     }catch{if($TestUI){throw}}
@@ -573,6 +581,12 @@ if ($TestUI){
     Test-FoldClick
     if(!$usageScroll.IsVisible -or $mini.Width -ne 244 -or $mini.ActualHeight -ne $initialHeight){throw 'unfold'}
     if([math]::Abs($mini.Top-$initialTop) -gt 2){throw "fold position $initialTop $($mini.Top)"}
+    Test-FoldClick
+    $stack.Children.RemoveAt(0)
+    Test-FoldClick
+    if([math]::Abs($mini.Top-$initialTop) -gt 1){throw 'fold after content resize'}
+    Draw-Mini
+    $mini.UpdateLayout()
     Test-FoldClick
     Set-MiniScale 1.2
     Test-FoldClick
