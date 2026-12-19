@@ -42,6 +42,7 @@ class LessonUI:
         self.menu.add_command(label="위젯 크기", command=self.size_dialog)
         self.size_index = self.menu.index("end")
         self.build_chip()
+        self.menu.add_command(label="교사용 학교코드 확인 방법…",command=self.school_code_help)
         self.menu.add_separator()
         self.menu.add_command(label="끄기", command=r.destroy)
         self.set_scale(self.state.get("scale", 1))
@@ -136,7 +137,40 @@ class LessonUI:
     def grip_end(self, e):
         self.resize_end()
 
+    def got(self, res, conf):
+        # Keep the last successful timestamp separate from the retry timer.
+        if self._legacy_ui and not res.get("ok") and all(
+                self.conf.get(k) == conf.get(k) for k in ("school", "teacher")):
+            self.fetching = False
+            self._failed_at = datetime.now()
+            same = self.data.get("_key") == [conf.get("school"), conf.get("teacher")]
+            if same and self.data.get("weeks"):
+                self.note = "갱신 실패 · 저장본"
+            else:
+                self.note = "갱신 실패 · 학교코드 확인"
+                if not same:
+                    self.data = {}
+            self.draw()
+            if self.win and self.win.winfo_exists():
+                self.fill_week()
+            return
+        self._failed_at = None
+        return super().got(res, conf)
+
+    @staticmethod
+    def school_code_help():
+        from tkinter import messagebox
+        messagebox.showinfo("교사용 학교코드",
+                            "교내 컴시간알리미 또는 일과진행에서 [학교코드]를 눌러 확인하세요.\n"
+                            "학생용 학교명 검색 결과만으로 교사용 코드를 확인할 수는 없습니다.")
+
     def tick(self):
+        if self._failed_at and datetime.now()-self._failed_at < timedelta(minutes=2):
+            try:
+                self.draw()
+            finally:
+                self.root.after(30000, self.tick)
+            return
         # The original tick also restores the expanded position. Keep the chip independent.
         if not (self.folded or self.press or self.previewing):
             return super().tick()
@@ -470,5 +504,7 @@ def extend(host):
                    "갈색":"#402C24", "로즈":"#762D50", "핑크":"#FFD3E5"})
     THEMES = env["THEMES"] = list(colors.items())
     class Lesson(LessonUI, host):
+        _failed_at = None
+        _legacy_ui = env.get("VERSION")=="1.4"
         _search_adapter = staticmethod(env["run_engine"]) if env.get("VERSION")=="1.4" and "run_engine" in env else None
     return Lesson

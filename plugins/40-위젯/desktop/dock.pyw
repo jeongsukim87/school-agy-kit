@@ -103,7 +103,7 @@ class Dock:
         r.title("위젯 정렬판")
         r.overrideredirect(True)
         r.attributes("-topmost",True)
-        r.attributes("-alpha",0.80)
+        self.set_transparency(self.read_transparency())
         self.unit = r.winfo_fpixels("1i")/96
         self.grip = round(16*self.unit)
         self.gap = round(5*self.unit)
@@ -164,6 +164,17 @@ class Dock:
         finally:
             self.menu.grab_release()
 
+    @staticmethod
+    def read_transparency():
+        try:
+            n = int(CONF.with_name("transparency.txt").read_text(encoding="ascii"))
+            return n if 0 <= n <= 80 else 0
+        except (OSError, ValueError):
+            return 0
+
+    def set_transparency(self, percent):
+        self.root.attributes("-alpha", (100-percent)/100)
+
     def transparency_dialog(self):
         from tkinter import ttk
         existing = getattr(self, "opacity_editor", None)
@@ -171,12 +182,7 @@ class Dock:
             existing.lift()
             return
         path = CONF.with_name("transparency.txt")
-        try:
-            original = int(path.read_text(encoding="ascii"))
-            if not 0 <= original <= 80:
-                original = 0
-        except (OSError, ValueError):
-            original = 0
+        original = self.read_transparency()
         win = self.opacity_editor = tk.Toplevel(self.root)
         win.title("접힌 위젯 투명도")
         win.attributes("-topmost", True)
@@ -205,6 +211,7 @@ class Dock:
                 tmp = path.with_suffix(".tmp")
                 tmp.write_text(str(n), encoding="ascii")
                 os.replace(tmp,path)
+                self.set_transparency(n)
                 return True
             except OSError:
                 hint.configure(text="설정을 저장하지 못했습니다. 다시 시도하세요.")
