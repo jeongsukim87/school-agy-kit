@@ -2,25 +2,89 @@
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'SchoolAIUsage'
 $homeDir=Join-Path $base $id
+function Read-ClaudeSession {
+    if(!(Test-Path -LiteralPath $CredFile -PathType Leaf)){return $null}
+    return (Get-Content -LiteralPath $CredFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).claudeAiOauth
+}
+function Test-ClaudeSession($session){
+    return ($session.accessToken -and [long]$session.expiresAt -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+}
+function Invoke-ClaudeStatus {
+    # CLI가 현재 프로필의 갱신과 저장을 담당한다. 계정 정보가 포함된 출력은 버린다.
+    $info=New-Object Diagnostics.ProcessStartInfo
+    $info.FileName=$exe
+    $info.Arguments='auth status --json'
+    $info.WorkingDirectory=$base
+    $info.UseShellExecute=$false
+    $info.CreateNoWindow=$true
+    $info.RedirectStandardInput=$true
+    $info.RedirectStandardOutput=$true
+    $info.RedirectStandardError=$true
+    $info.EnvironmentVariables['CLAUDE_CONFIG_DIR']=$homeDir
+    foreach($key in 'ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR','CLAUDE_CODE_USE_BEDROCK','CLAUDE_CODE_USE_VERTEX','CLAUDE_CODE_USE_FOUNDRY'){
+        $info.EnvironmentVariables.Remove($key)
+    }
+    $process=[Diagnostics.Process]::Start($info)
+    try{
+        $process.StandardInput.Close()
+        $process.BeginOutputReadLine()
+        $process.BeginErrorReadLine()
+        # 갱신 토큰 교체 도중 프로세스를 강제 종료하지 않는다.
+        [void]$process.WaitForExit(30000)
+    }finally{$process.Dispose()}
+}
+function Update-ClaudeSession($previous){
+    # 다른 CLI에서 이미 갱신했다면 새 인증을 그대로 사용한다.
+    $current=Read-ClaudeSession
+    if((Test-ClaudeSession $current) -and $current.accessToken -cne $previous.accessToken){return $current}
+    if(!$current.refreshToken){return $null}
+    $stamp=Join-Path $base ("claude-refresh-"+$id+".stamp")
+    if((Test-Path -LiteralPath $stamp) -and (Get-Item -LiteralPath $stamp).LastWriteTimeUtc -gt [datetime]::UtcNow.AddMinutes(-5)){
+        return $current
+    }
+    [IO.File]::WriteAllText($stamp,'')
+    Invoke-ClaudeStatus
+    return Read-ClaudeSession
+}
 function Get-ClaudeUsage {
-    $reason='로그인 확인 필요'
+    $reason='인증 정보 읽기 실패 · 재시도 예정'
     try {
-        $o=(Get-Content $CredFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).claudeAiOauth
-        if (!$o.accessToken -or [long]$o.expiresAt -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) {
-            return @{Fail='다시 로그인해 주세요'}
+        $session=Read-ClaudeSession
+        $attempted=$false
+        if(!(Test-ClaudeSession $session)){
+            if(!$session.refreshToken){return @{Fail='다시 로그인해 주세요'}}
+            $reason='인증 갱신 대기 · 계속되면 다시 로그인'
+            $attempted=$true
+            $session=Update-ClaudeSession $session
+            if(!(Test-ClaudeSession $session)){
+                if(!$session.refreshToken){return @{Fail='다시 로그인해 주세요'}}
+                return @{Fail=$reason}
+            }
         }
-        $token=$o.accessToken
-        $reason='통신 실패'
-        $call = { param($t) Invoke-RestMethod -Uri 'https://api.anthropic.com/api/oauth/usage' -TimeoutSec 10 -UserAgent 'claude-code' `
-            -Headers @{ Authorization = "Bearer $t"; 'anthropic-beta' = 'oauth-2025-04-20' } }
-        try { $r = & $call $token }
-        catch {
-            $code = 0; if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-            if ($code -eq 401) {return @{Fail='인증 거절 · 클로드 확인'}}
-            if ($code -eq 403) {return @{Fail='접근 거절'}}
-            if ($code -eq 429) { return @{ Rest = $true } }
-            if ($code -ge 500) {return @{Fail="서버 오류 $code"}}
-            return @{Fail='통신 실패'}
+        for($attempt=0;$attempt -lt 2;$attempt++){
+            $reason='통신 실패'
+            try{
+                $r=Invoke-RestMethod -Uri 'https://api.anthropic.com/api/oauth/usage' -TimeoutSec 10 -UserAgent 'claude-code' -MaximumRedirection 0 -Headers @{Authorization="Bearer $($session.accessToken)";'anthropic-beta'='oauth-2025-04-20'}
+                break
+            }catch{
+                $code=[int]$_.Exception.Response.StatusCode
+                if($code -eq 401){
+                    if(!$attempted){
+                        $reason='인증 갱신 대기 · 계속되면 다시 로그인'
+                        $next=Update-ClaudeSession $session
+                        if((Test-ClaudeSession $next) -and $next.accessToken -cne $session.accessToken){
+                            $session=$next
+                            $attempted=$true
+                            continue
+                        }
+                    }
+                    return @{Fail='인증 거절 (401) · 다시 로그인'}
+                }
+                if($code -eq 403){return @{Fail='접근 거절'}}
+                if($code -eq 429){return @{Rest=$true}}
+                if($code -ge 500){return @{Fail="서버 오류 $code"}}
+                return @{Fail='통신 실패'}
+            }
         }
         if ($null -eq $r.five_hour.utilization -and $null -eq $r.seven_day.utilization) { return @{Fail='응답 확인 필요'} }
         $rows = foreach ($k in @(@('five_hour', '5시간'), @('seven_day', '7일'))) {

@@ -95,6 +95,7 @@ function Get-Delay($rec,$failure){
     $delay=120
     $reason=switch -Regex ($failure){
         '^조회 제한' {$delay=300;'429';break}
+        '^인증 갱신 대기' {$delay=300;'refresh-pending';break}
         '인증 거절|401' {'401';break}
         '접근 거절|403' {'403';break}
         '로그인|인증' {'login';break}
