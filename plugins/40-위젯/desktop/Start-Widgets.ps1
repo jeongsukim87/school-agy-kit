@@ -1,4 +1,4 @@
-﻿param([ValidateSet('all','widgets','lesson','usage','shortcut','calendar')][string]$Only='all')
+﻿param([ValidateSet('restore','snapshot','all','widgets','lesson','usage','shortcut','calendar')][string]$Only='all')
 $ErrorActionPreference = 'Stop'
 $gate = New-Object System.Threading.Mutex($false,'Local\SchoolWidgetLauncher')
 try {
@@ -27,9 +27,29 @@ try {
         return [bool]($commands -match $pattern)
     }
     $running = @(Get-WidgetCommands)
+    $state = Join-Path $PSScriptRoot 'startup.json'
+    if ($Only -eq 'snapshot') {
+        if (!(Test-Path -LiteralPath $state)) {
+            $active = @($titles.Keys | Where-Object { Test-WidgetRunning $running $apps[$titles[$_]] })
+            [IO.File]::WriteAllText($state,(ConvertTo-Json -InputObject @{checked=$active} -Compress))
+        }
+        return
+    }
+    if ($Only -eq 'restore') {
+        $selected = @('정렬판')
+        try {
+            $saved = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($state))
+            if ($saved.checked -is [array]) {
+                foreach ($key in $saved.checked) {
+                    if ($key -is [string] -and $titles.ContainsKey($key)) { $selected += $titles[$key] }
+                }
+            }
+        } catch { } # Keep dock available with missing or invalid settings.
+    }
     $started = @()
     $errorsFound = @()
     foreach ($name in $apps.Keys) {
+        if ($Only -eq 'restore' -and $name -notin $selected) { continue }
         if ($Only -eq 'widgets' -and $name -eq '정렬판') { continue }
         if ($titles.ContainsKey($Only) -and $titles[$Only] -ne $name) { continue }
         $path = $apps[$name]

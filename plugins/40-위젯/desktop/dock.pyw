@@ -227,11 +227,32 @@ class Dock:
             for item in selected:
                 self.watch(item,True)
 
+    def remember(self,key,wanted):
+        path = CONF.with_name("startup.json")
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8-sig"))["checked"]
+            if not isinstance(saved,list):
+                raise ValueError
+            checked = {k for k in ORDER if k in saved}
+        except (FileNotFoundError,ValueError,KeyError,TypeError):
+            checked = self.running_widgets()
+        if wanted:
+            checked.add(key)
+        else:
+            checked.discard(key)
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps({"checked":sorted(checked)}),encoding="utf8")
+        os.replace(temp,path)
+
     def watch(self,key,wanted,remaining=40):
         from tkinter import messagebox
         self.pending[key] = wanted
         if (key in self.running_widgets()) == wanted:
             self.pending.pop(key,None)
+            try:
+                self.remember(key,wanted)
+            except OSError:
+                messagebox.showwarning("위젯 관리","다음 로그인에 사용할 선택을 저장하지 못했습니다.",parent=self.root)
         elif remaining:
             self.root.after(250,lambda:self.watch(key,wanted,remaining-1))
         else:
