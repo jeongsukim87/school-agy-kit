@@ -74,6 +74,21 @@ class TestUpdates(unittest.TestCase):
         self.assertFalse((self.base/"pending").exists())
         self.assertEqual(load(Host)().label, "업데이트 확인")
 
+    def test_folded_transparency(self):
+        class Chip(Host):
+            def present_chip(self, width, height, pixels):
+                self.pixels = pixels
+        path = self.base.parent.parent / "SchoolWidgetLauncher" / "transparency.txt"
+        path.parent.mkdir()
+        source = bytes((12, 80, 120, 200))
+        for value, expected in (("50", bytes((6, 40, 60, 100))),
+                                ("80", bytes((2, 16, 24, 40))),
+                                ("0", source), ("100", source), ("bad", source)):
+            path.write_text(value, encoding="ascii")
+            widget = module["attach"](Chip, self.base, "calendar")()
+            widget.present_chip(1, 1, source)
+            self.assertEqual(widget.pixels, expected)
+
     def test_offline(self):
         self.get = lambda url: (_ for _ in ()).throw(OSError())
         with self.assertRaises(OSError):

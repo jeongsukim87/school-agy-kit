@@ -121,6 +121,7 @@ class Dock:
         self.editor = None
         self.side = tk.StringVar(r, value="left")
         self.menu.add_command(label="순서 바꾸기…",command=self.order_dialog)
+        self.menu.add_command(label="접힌 위젯 투명도…",command=self.transparency_dialog)
         self.menu.add_separator()
         for key,label in (("left","왼쪽 아래로"),("right","오른쪽 아래로")):
             self.menu.add_radiobutton(label=label,variable=self.side,value=key,command=self.snap)
@@ -162,6 +163,92 @@ class Dock:
             self.menu.tk_popup(e.x_root,e.y_root)
         finally:
             self.menu.grab_release()
+
+    def transparency_dialog(self):
+        from tkinter import ttk
+        existing = getattr(self, "opacity_editor", None)
+        if existing and existing.winfo_exists():
+            existing.lift()
+            return
+        path = CONF.with_name("transparency.txt")
+        try:
+            original = int(path.read_text(encoding="ascii"))
+            if not 0 <= original <= 80:
+                original = 0
+        except (OSError, ValueError):
+            original = 0
+        win = self.opacity_editor = tk.Toplevel(self.root)
+        win.title("접힌 위젯 투명도")
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        box = ttk.Frame(win, padding=16)
+        box.pack()
+        ttk.Label(box, text="접힌 위젯 투명도", font=("맑은 고딕", 11, "bold")).pack(anchor="w")
+        row = ttk.Frame(box)
+        row.pack(pady=(12, 6))
+        value = tk.StringVar(win, str(original))
+        slider = ttk.Scale(row, from_=0, to=80, length=round(212*self.unit), value=original)
+        slider.pack(side="left")
+        entry = ttk.Entry(row, textvariable=value, width=4, justify="center")
+        entry.pack(side="left", padx=(12,4))
+        ttk.Label(row, text="%").pack(side="left")
+        hint = ttk.Label(box, text="0%는 불투명 · 80%가 가장 투명합니다.")
+        hint.pack(anchor="w")
+        footer = ttk.Frame(box)
+        footer.pack(fill="x", pady=(14, 0))
+        pending = None
+        def write(n):
+            nonlocal pending
+            pending = None
+            try:
+                path.parent.mkdir(parents=True,exist_ok=True)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(str(n), encoding="ascii")
+                os.replace(tmp,path)
+                return True
+            except OSError:
+                hint.configure(text="설정을 저장하지 못했습니다. 다시 시도하세요.")
+                return False
+        def preview(*_):
+            nonlocal pending
+            raw = value.get()
+            valid = raw.isascii() and raw.isdigit() and len(raw)<=2 and int(raw)<=80
+            save.configure(state="normal" if valid else "disabled")
+            hint.configure(foreground="#51586B" if valid else "#B91C1C")
+            if valid:
+                n = int(raw)
+                if round(slider.get()) != n:
+                    slider.set(n)
+                if pending:
+                    win.after_cancel(pending)
+                pending = win.after(45,lambda:write(n))
+        def close(commit=False):
+            nonlocal pending
+            if commit and save.instate(["disabled"]):
+                return
+            if pending:
+                win.after_cancel(pending)
+                pending = None
+            if write(int(value.get()) if commit else original):
+                win.destroy()
+        ttk.Button(footer,text="원래대로",command=lambda:value.set("0")).pack(side="left")
+        save = ttk.Button(footer,text="저장",command=lambda:close(True))
+        save.pack(side="right")
+        ttk.Button(footer,text="취소",command=close).pack(side="right",padx=5)
+        value.trace_add("write",preview)
+        slider.configure(command=lambda v:value.set(str(round(float(v)))) if value.get()!=str(round(float(v))) else None)
+        win.protocol("WM_DELETE_WINDOW", close)
+        win.bind("<Escape>",lambda e:close())
+        win.bind("<Return>",lambda e:close(True))
+        win.update_idletasks()
+        l,t,r,b = workarea(self.x,self.bottom-1)
+        w,h = win.winfo_reqwidth(),win.winfo_reqheight()
+        x = min(r-w-16,max(l+12,self.x))
+        y = max(t+12,min(b-h-52,self.bottom-self.height-h-55))
+        win.geometry(f"+{x}+{y}")
+        win.grab_set()
+        entry.focus_force()
+        entry.selection_range(0,"end")
 
     def order_dialog(self):
         if self.editor is not None and self.editor.winfo_exists():

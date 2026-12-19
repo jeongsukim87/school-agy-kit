@@ -152,7 +152,12 @@ def palette_window(widget):
 def attach(ui, base, kind):
     class Managed(ui):
         def __init__(self):
+            self._alpha_path = base.parent.parent/"SchoolWidgetLauncher"/"transparency.txt"
+            self._alpha_stamp = None
+            self._alpha_value = 0
+            self._alpha_table = (0,None)
             super().__init__()
+            self.root.after(180, self.poll_transparency)
             self._checking = False
             menu = self.m if kind == "shortcut" else self.menu
             if hasattr(self, "palette"):
@@ -175,6 +180,38 @@ def attach(ui, base, kind):
                         menu.insert_command(menu.index("end"),label="정렬판 켜기",command=lambda:self.restart_dock(dock))
                 menu.configure(postcommand=show_restore)
             self.root.after(3500, self.periodic_release)
+
+        def read_transparency(self):
+            try:
+                stamp = self._alpha_path.stat().st_mtime_ns
+                if stamp != self._alpha_stamp:
+                    raw = self._alpha_path.read_text(encoding="ascii")
+                    self._alpha_value = int(raw) if raw.isdigit() and len(raw)<=2 and int(raw)<=80 else 0
+                    self._alpha_stamp = stamp
+            except FileNotFoundError:
+                self._alpha_value = 0
+                self._alpha_stamp = None
+            except (OSError, ValueError):
+                pass
+            return self._alpha_value
+
+        def present_chip(self, width, height, pixels):
+            # Win32 layered windows use premultiplied BGRA, so attenuate all four channels.
+            n = self.read_transparency()
+            if n:
+                if self._alpha_table[0] != n:
+                    self._alpha_table = (n, bytes(round(v*(100-n)/100) for v in range(256)))
+                pixels = pixels.translate(self._alpha_table[1])
+            super().present_chip(width, height, pixels)
+
+        def poll_transparency(self):
+            try:
+                if getattr(self,"folded",False):
+                    old = self._alpha_value
+                    if self.read_transparency() != old:
+                        self.paint_chip()
+            finally:
+                self.root.after(180 if getattr(self,"folded",False) else 800, self.poll_transparency)
 
         def restart_dock(self, dock):
             import subprocess, sys

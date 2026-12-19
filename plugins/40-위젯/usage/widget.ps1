@@ -249,6 +249,25 @@ function Read-MiniScale {
         Set-MiniScale $v -loading
     }catch{Set-MiniScale 1 -loading}
 }
+$transparencyPath=Join-Path $dockDir 'transparency.txt'
+if($TestUI){$transparencyPath=Join-Path $dir 'transparency.txt'}
+function Sync-ChipOpacity {
+    if(!$S.folded){$mini.Content.Opacity=1.0;$S.alphaStamp=$null;return}
+    try{
+        $stamp=[IO.File]::GetLastWriteTimeUtc($transparencyPath).Ticks
+        if($S.alphaStamp -eq $stamp){return}
+        $percent=0
+        if([IO.File]::Exists($transparencyPath)){
+            $raw=[IO.File]::ReadAllText($transparencyPath)
+            if($raw -match '^[0-9]{1,2}$' -and [int]$raw -le 80){$percent=[int]$raw}
+        }
+        $mini.Content.Opacity=1.0-($percent/100.0)
+        $S.alphaStamp=$stamp
+    }catch{if($TestUI){throw}}
+}
+$opacityTimer=New-Object Windows.Threading.DispatcherTimer
+$opacityTimer.Interval=[timespan]::FromMilliseconds(180)
+$opacityTimer.Add_Tick({Sync-ChipOpacity})
 function Set-Folded([bool]$value,[switch]$loading){
     if($value -eq $S.folded){return}
     if(!$loading){
@@ -261,6 +280,8 @@ function Set-Folded([bool]$value,[switch]$loading){
         Write-State $foldPath @{folded=$value;right=$S.foldRight;center=$S.foldCenter;left=$S.expandedLeft;top=$S.expandedTop}
     }
     $S.folded=$value
+    Sync-ChipOpacity
+    if($value){$opacityTimer.Start()}else{$opacityTimer.Stop()}
     $S.placed=$true
     if($value){
         $grip.Visibility='Collapsed'
@@ -793,6 +814,9 @@ if ($TestUI){
     if($grip.IsVisible -or !$S.folded -or $usageScroll.IsVisible -or [math]::Abs($mini.Width-96) -gt 1 -or [math]::Abs($mini.ActualHeight-28) -gt 1){throw "fold $($mini.ActualHeight)"}
     Draw-Mini
     if($stack.Children.Count -ne 6 -or [math]::Abs($mini.Left+$mini.Width-$edge) -gt 1){throw 'folded refresh'}
+    [IO.File]::WriteAllText($transparencyPath,'65')
+    Sync-ChipOpacity
+    if([Math]::Abs($mini.Content.Opacity-0.35) -gt 0.001){throw "folded transparency"}
     if($colorGrid.Children.Count -ne 12){throw "palette"}
     foreach($option in $colorGrid.Children){
         $option.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent)))
@@ -833,6 +857,7 @@ if ($TestUI){
     Test-FoldClick
     Set-MiniScale 1.2
     Test-FoldClick
+    if($mini.Content.Opacity -ne 1.0){throw "expanded transparency"}
     if([Math]::Abs($mini.Width-293) -gt 1 -or $S.folded){throw "folded scale $($mini.Width) $($S.folded) $($S.scale)"}
     Set-MiniScale 1
     $mini.ContextMenu.PlacementTarget=$mini
