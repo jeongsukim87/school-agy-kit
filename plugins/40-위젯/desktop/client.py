@@ -163,7 +163,26 @@ def attach(ui, base, kind):
                         break
             pos = menu.index("end")
             menu.insert_command(pos, label="업데이트 확인", command=lambda: self.check_release(True))
+            if hasattr(menu,"configure"):
+                dock = Path(os.environ["LOCALAPPDATA"])/"SchoolWidgetLauncher"/"dock.pyw"
+                def show_restore():
+                    import ctypes
+                    for i in range(menu.index("end")+1):
+                        if menu.type(i)=="command" and menu.entrycget(i,"label")=="정렬판 켜기":
+                            menu.delete(i)
+                            break
+                    if dock.is_file() and not ctypes.windll.user32.FindWindowW("TkTopLevel","위젯 정렬판"):
+                        menu.insert_command(menu.index("end"),label="정렬판 켜기",command=lambda:self.restart_dock(dock))
+                menu.configure(postcommand=show_restore)
             self.root.after(3500, self.periodic_release)
+
+        def restart_dock(self, dock):
+            import subprocess, sys
+            try:
+                python = Path(sys.executable).with_name("pythonw.exe")
+                subprocess.Popen([str(python),str(dock)],cwd=str(dock.parent),creationflags=0x08000000)
+            except OSError:
+                messagebox.showerror("위젯 정렬판","정렬판 설치 경로를 확인해 주세요.",parent=self.root)
 
         def periodic_release(self):
             self.root.after(6*60*60*1000, self.periodic_release)

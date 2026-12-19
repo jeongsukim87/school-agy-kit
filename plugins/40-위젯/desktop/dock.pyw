@@ -117,7 +117,13 @@ class Dock:
         self.bar.bind("<Leave>",lambda e:self.bar.configure(bg="#282A34"))
         self.menu = tk.Menu(r, tearoff=False, font=("맑은 고딕",10))
         self.menu.add_command(label="정렬", command=self.arrange)
-        self.menu.add_command(label="왼쪽 아래로", command=self.reset)
+        self.order = ORDER
+        self.editor = None
+        self.side = tk.StringVar(r, value="left")
+        self.menu.add_command(label="순서 바꾸기…",command=self.order_dialog)
+        self.menu.add_separator()
+        for key,label in (("left","왼쪽 아래로"),("right","오른쪽 아래로")):
+            self.menu.add_radiobutton(label=label,variable=self.side,value=key,command=self.snap)
         self.menu.add_separator()
         self.menu.add_command(label="정렬판만 끄기",command=r.destroy)
         self.verified = {}
@@ -131,6 +137,11 @@ class Dock:
             position = int(state["x"]), int(state["bottom"])
             self.free = set(state["free"]).intersection(ORDER)
             self.x, self.bottom = position
+            side = state.get("side","custom")
+            self.side.set(side if side in ("left","right") else "custom")
+            order = state.get("order")
+            if isinstance(order,list) and all(isinstance(k,str) for k in order) and sorted(order)==sorted(ORDER):
+                self.order = tuple(order)
         except (OSError,ValueError,TypeError,KeyError):
             self.default()
         self.poll()
@@ -143,7 +154,7 @@ class Dock:
     def store(self):
         CONF.parent.mkdir(exist_ok=True,parents=True)
         temp = CONF.with_suffix(".tmp")
-        temp.write_text(json.dumps(dict(x=self.x,bottom=self.bottom,free=sorted(self.free))),encoding="utf8")
+        temp.write_text(json.dumps(dict(x=self.x,bottom=self.bottom,order=self.order,side=self.side.get(),free=sorted(self.free))),encoding="utf8")
         os.replace(temp,CONF)
 
     def popup(self,e):
@@ -152,8 +163,79 @@ class Dock:
         finally:
             self.menu.grab_release()
 
-    def reset(self):
-        self.default()
+    def order_dialog(self):
+        if self.editor is not None and self.editor.winfo_exists():
+            self.editor.lift()
+            return
+        from tkinter import ttk
+        win = self.editor = tk.Toplevel(self.root)
+        win.title("위젯 순서")
+        win.attributes("-topmost", True)
+        win.resizable(False,False)
+        box = ttk.Frame(win,padding=16)
+        box.pack()
+        ttk.Label(box,text="위에서 아래로 표시할 순서",font=("맑은 고딕",10,"bold")).pack(anchor="w",pady=(0,10))
+        row = ttk.Frame(box)
+        row.pack(fill="x")
+        items = tk.Listbox(row,height=4,width=18,activestyle="none",exportselection=False,
+                           font=("맑은 고딕",11),highlightthickness=1,bd=0,
+                           selectbackground="#DBE9FF",selectforeground="#154599")
+        items.pack(side="left",fill="both")
+        controls = ttk.Frame(row)
+        controls.pack(side="left",padx=(12,0))
+        names = {"lesson":"다음 수업","usage":"AI 사용량","shortcut":"바로가기","calendar":"캘린더"}
+        order = list(self.order)
+        def select(i):
+            items.delete(0,"end")
+            for index,k in enumerate(order,1):
+                items.insert("end",f"  {index}    {names[k]}")
+            items.selection_set(i)
+            items.activate(i)
+            update_buttons()
+        def update_buttons(*args):
+            selected = items.curselection()
+            up.configure(state="normal" if selected and selected[0]>0 else "disabled")
+            down.configure(state="normal" if selected and selected[0]<len(order)-1 else "disabled")
+        def shift(delta):
+            if not items.curselection():
+                return "break"
+            i = items.curselection()[0]
+            j = i+delta
+            if 0<=j<len(order):
+                order[i],order[j] = order[j],order[i]
+                select(j)
+            return "break"
+        up = ttk.Button(controls,text="▲ 위로",command=lambda:shift(-1))
+        down = ttk.Button(controls,text="▼ 아래로",command=lambda:shift(1))
+        up.pack(pady=2)
+        down.pack(pady=2)
+        items.bind("<<ListboxSelect>>",update_buttons)
+        items.bind("<Control-Up>",lambda e:shift(-1))
+        items.bind("<Control-Down>",lambda e:shift(1))
+        def apply():
+            self.order = tuple(order)
+            self.layout()
+            self.store()
+            win.destroy()
+        def reset_order():
+            order[:] = ORDER
+            select(0)
+        footer = ttk.Frame(box)
+        footer.pack(fill="x",pady=(14,0))
+        ttk.Button(footer,text="기본 순서",command=reset_order).pack(side="left")
+        ttk.Button(footer,text="저장",command=apply).pack(side="right")
+        ttk.Button(footer,text="취소",command=win.destroy).pack(side="right",padx=5)
+        win.bind("<Escape>",lambda e:win.destroy())
+        select(0)
+        win.update_idletasks()
+        l,t,r,b = workarea(self.x,self.bottom-1)
+        w,h = win.winfo_reqwidth(),win.winfo_reqheight()
+        x = min(r-w-16,max(l+12,self.x))
+        y = max(t+12,min(b-h-52,self.bottom-self.height-h-55))
+        win.geometry(f"+{x}+{y}")
+        items.focus_force()
+
+    def snap(self):
         self.arrange()
 
     def arrange(self):
@@ -168,7 +250,10 @@ class Dock:
 
     def drag(self,e):
         if self.dragging:
-            self.x,self.bottom = e.x_root-self.dragging[0], e.y_root-self.dragging[1]
+            dest = e.x_root-self.dragging[0], e.y_root-self.dragging[1]
+            if dest != (self.x,self.bottom):
+                self.side.set("custom")
+                self.x,self.bottom = dest
             self.layout()
 
     def end(self,e):
@@ -177,7 +262,7 @@ class Dock:
         self.store()
 
     def layout(self):
-        keys = [k for k in ORDER if k in self.windows and k not in self.free]
+        keys = [k for k in self.order if k in self.windows and k not in self.free]
         if not self.windows:
             self.root.withdraw()
             self.targets = {}
@@ -187,6 +272,9 @@ class Dock:
         width = max((self.windows[k][1] for k in keys),default=0)
         height = sum(self.windows[k][2] for k in keys)+gap*(len(keys)-1) if keys else round(28*self.unit)
         l,t,r,b = workarea(self.x+5,self.bottom-5)
+        if self.side.get() in ("left","right"):
+            self.x = l+14 if self.side.get()=="left" else r-width-gap-self.grip-14
+            self.bottom = b-14
         self.x = max(l,min(self.x,r-width-gap-self.grip))
         self.bottom = max(t+height,min(self.bottom,b))
         y = self.bottom-height

@@ -205,6 +205,25 @@ function Check-Update([switch]$Manual){
 if(!$installed){$updateMenu.Visibility='Collapsed'}
 $updateMenu.Add_Click({Check-Update -Manual})
 $mini.ContextMenu.Items[8].Add_Click({$mini.Close()})
+$dockDir=Join-Path $env:LOCALAPPDATA 'SchoolWidgetLauncher'
+$dockEntry=Join-Path $dockDir 'dock.pyw'
+$dockRoot=Join-Path $dockDir 'root.txt'
+$dockMenu=New-Object Windows.Controls.MenuItem
+$dockMenu.Header='정렬판 켜기'
+$dockMenu.Visibility='Collapsed'
+$mini.ContextMenu.Items.Insert(7,$dockMenu)
+$mini.ContextMenu.Add_Opened({
+    $running=$null
+    $active=[Threading.Mutex]::TryOpenExisting('Local\SchoolWidgetDock',[ref]$running)
+    if($running){$running.Dispose()}
+    $dockMenu.Visibility=if(!$active -and (Test-Path -LiteralPath $dockEntry -PathType Leaf) -and (Test-Path -LiteralPath $dockRoot -PathType Leaf)){'Visible'}else{'Collapsed'}
+})
+$dockMenu.Add_Click({
+    try{
+        $dockPython=Join-Path ([IO.File]::ReadAllText($dockRoot).Trim()) '.venv\Scripts\pythonw.exe'
+        Start-Process -FilePath $dockPython -ArgumentList ('"'+$dockEntry+'"') -WorkingDirectory $dockDir -WindowStyle Hidden
+    }catch{[void][Windows.MessageBox]::Show('정렬판 설치 경로를 확인해 주세요.','위젯 정렬판')}
+})
 $accountMenu=$mini.ContextMenu.Items[2]
 $scaleMenu=$mini.ContextMenu.Items[3]
 $scalePath=Join-Path $dir 'scale.json'
@@ -820,7 +839,7 @@ if ($TestUI){
     $mini.ContextMenu.IsOpen=$true
     $mini.UpdateLayout()
     if($accountMenu.Items.Count -ne 6){throw 'menu open'}
-    if($updateMenu.Header -ne '업데이트 확인' -or $mini.ContextMenu.Items[8].Header -ne '끄기'){throw 'update menu'}
+    if($updateMenu.Header -ne '업데이트 확인' -or $mini.ContextMenu.Items[9].Header -ne '끄기'){throw 'update menu'}
     Test-Click $updateMenu
     if($S.updater){throw 'test isolation'}
     $mini.ContextMenu.IsOpen=$false
