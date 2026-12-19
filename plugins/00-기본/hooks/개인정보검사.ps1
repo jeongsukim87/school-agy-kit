@@ -56,6 +56,14 @@ try {
     $parseErrors = $null
     $syntax = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$tokens, [ref]$parseErrors)
     $commands = @($syntax.FindAll({param($node) $node -is [System.Management.Automation.Language.CommandAst]}, $true))
+    # 경로가 명시된 스테이징 취소만 허용한다. 작업 파일 복원이나 브랜치 이동은 제외한다.
+    $pathArg = '(?:"(?!-)[^"\r\n]+"|''(?!-)[^''\r\n]+''|(?!-)[\w./\\-]+)'
+    $unstage = '(?i)^git(?:\.exe)?[ \t]+(?:reset[ \t]+HEAD[ \t]+--|restore[ \t]+--staged(?:[ \t]+--)?)(?:[ \t]+' + $pathArg + ')+$'
+    if ($command -match $unstage -and $command -notmatch '[;&|\r\n\x60$<>^]' -and
+        !$parseErrors.Count -and $commands.Count -eq 1 -and !$commands[0].Redirections.Count) {
+        Write-Decision 'allow'
+        exit 0
+    }
     $match = [regex]::Match($command, $single + '(?:(?<commit>commit)\s+-m\s+(?:"[^"$\x60\r\n]+"|''[^''\r\n]+'')|push\s+(?<remote>mine|origin)\s+(?<branch>main|antigravity/[A-Za-z0-9._-]+))$')
     if (-not $match.Success -or $parseErrors.Count -or $commands.Count -ne 1 -or
         $command -match '[;&|\r\n\x60$<>^]' -or $commands[0].Redirections.Count) {
@@ -117,7 +125,7 @@ try {
         if ($changes.ExitCode -eq 0) { throw 'No staged changes' }
     }
     $outgoing = @()
-    $historyWithPhone = @()
+    $historyWithPhone = $false
     if ($pushing) {
         # Include commits whose changes have disappeared from the working tree.
         $remote = $match.Groups['remote'].Value
@@ -131,7 +139,29 @@ try {
         if (($messages.Lines -join [char]10) -match $filePattern) { throw 'Sensitive commit message' }
         $log = @('log', '--root', '-m', '--format=', '--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', '-z')
         $outgoing = @(Read-GitPaths ($log + @('--diff-filter=ACMRT') + $revisions))
-        $historyWithPhone = @(Read-GitPaths ($log + @('--text', '-G', $phonePattern) + $revisions))
+        # -G는 삭제 줄도 선택한다. 실제로 전송되는 각 커밋의 추가 줄만 검사한다.
+        # 중간 커밋에 추가하고 나중에 지운 정보도 Git 기록에 남으므로 차단한다.
+        $patch = Read-Git (@('log','--root','-m','--format=','--no-renames','--no-ext-diff',
+            '--no-textconv','--no-color','--text','--unified=0','-p','-G',$phonePattern) + $revisions)
+        $inHunk = $false
+        foreach ($line in $patch.Lines) {
+            if ($line.StartsWith('diff --git ')) { $inHunk = $false }
+            elseif ($line.StartsWith('@@ ')) { $inHunk = $true }
+            elseif ($inHunk -and $line.StartsWith('+') -and $line.Substring(1) -match $filePattern) {
+                $historyWithPhone = $true
+                break
+            }
+        }
+        # 작업 폴더 대신 푸시할 브랜치의 최종 변경 파일 전체도 검사한다.
+        if (!$historyWithPhone -and $outgoing.Count) {
+            $tip = 'refs/heads/' + $branch
+            for ($i = 0; $i -lt $outgoing.Count; $i += 32) {
+                $end = [Math]::Min($i + 31, $outgoing.Count - 1)
+                $grep = @('--literal-pathspecs','grep','-a','-q','-E','-e',$phonePattern,$tip,'--')
+                $found = Read-Git ($grep + $outgoing[$i..$end]) @(0,1)
+                if ($found.ExitCode -eq 0) { $historyWithPhone = $true; break }
+            }
+        }
     }
 
     foreach ($file in ($staged + $unstaged + $tracked + $outgoing)) {
@@ -151,7 +181,7 @@ try {
         $worktreePhones = @(Read-GitPaths $search @(0, 1))
         $phoneFound = @($worktreePhones | Where-Object { $_ -cin $unstaged }).Count -gt 0
     }
-    if ($phoneFound -or $historyWithPhone.Count -gt 0) {
+    if ($phoneFound -or $historyWithPhone) {
         Write-Decision 'deny' '개인정보 검사에서 연락처·식별번호 또는 열쇠 형태를 발견했습니다. 연락처와 파일 이름은 공유하지 않습니다.'
     }
     else {
