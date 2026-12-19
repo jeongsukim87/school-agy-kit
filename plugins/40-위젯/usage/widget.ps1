@@ -59,10 +59,24 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 <Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><MenuItem Header="표시할 계정"/>
 <MenuItem Header="위젯 크기"><MenuItem Header="크게"/><MenuItem Header="작게"/><MenuItem Header="원래 크기"/></MenuItem>
 <MenuItem Header="AI 업무 분담"/><MenuItem Header="업데이트 확인"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
-<Border CornerRadius="8" Background="#F718181B" Padding="8,5"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></Border>
+<Border CornerRadius="8" Background="#F718181B" Padding="0,5">
+<DockPanel>
+<Button Name="foldButton" DockPanel.Dock="Right" Width="20" MinHeight="26" Cursor="Hand" ToolTip="접기" Content="▶">
+<Button.Template><ControlTemplate TargetType="Button">
+<Border Name="surface" Background="Transparent" CornerRadius="5">
+<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="#BFC1CC" TextElement.FontSize="11"/>
+</Border>
+<ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Background" Value="#414149"/></Trigger></ControlTemplate.Triggers>
+</ControlTemplate></Button.Template>
+</Button>
+<ScrollViewer Name="usageScroll" Margin="7,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></DockPanel></Border>
 </Window>
 "@)
 $stack=$mini.FindName('accounts')
+$usageScroll=$mini.FindName('usageScroll')
+$foldButton=$mini.FindName('foldButton')
+$foldPath=Join-Path $dir 'fold.json'
+$S.folded=$false
 $area=[Windows.SystemParameters]::WorkArea
 $mini.Content.Child.MaxHeight=[Math]::Max(80,$area.Height-42)
 $w.Content.MaxHeight=[Math]::Min(700,$area.Height-70)
@@ -76,11 +90,14 @@ try {
     $S.placed=$true
 } catch {}
 $mini.Add_SizeChanged({
-    if(!$S.placed){$mini.Top=$area.Bottom-$mini.ActualHeight-14}
+    if($null -ne $S.foldCenter){
+        $mini.Top=[Math]::Max($area.Top,[Math]::Min($area.Bottom-$mini.ActualHeight,$S.foldCenter-$mini.ActualHeight/2))
+        if(!$S.folded){$S.foldCenter=$null}
+    }elseif(!$S.placed){$mini.Top=$area.Bottom-$mini.ActualHeight-14}
     elseif($mini.Top+$mini.ActualHeight -gt $area.Bottom){$mini.Top=$area.Bottom-$mini.ActualHeight-8}
 })
 $mini.Add_MouseLeftButtonDown({param($sender,$event)
-    if ($event.LeftButton -ne 'Pressed' -or $event.Handled) {return}
+    if ($S.folded -or $foldButton.IsMouseOver -or $event.LeftButton -ne 'Pressed' -or $event.Handled) {return}
     $mini.DragMove()
     $S.placed=$true
     @{x=$mini.Left;y=$mini.Top}|ConvertTo-Json|Set-Content $position -Encoding UTF8
@@ -111,8 +128,13 @@ function Set-MiniScale([double]$value,[switch]$loading){
     $S.scale=[Math]::Round([Math]::Max(0.7,[Math]::Min(2.0,$value)),1)
     $mini.Content.LayoutTransform=New-Object Windows.Media.ScaleTransform $S.scale,$S.scale
     $mini.Content.Child.MaxHeight=($area.Height-42)/$S.scale
-    $mini.Width=[Math]::Ceiling(244*$S.scale)
-    $mini.Left=[Math]::Max($area.Left,[Math]::Min($mini.Left,$area.Right-$mini.Width-8))
+    if($S.folded){
+        $mini.Width=[Math]::Ceiling(20*$S.scale)
+        $mini.Left=$S.foldRight-$mini.Width
+    }else{
+        $mini.Width=[Math]::Ceiling(244*$S.scale)
+        $mini.Left=[Math]::Max($area.Left,[Math]::Min($mini.Left,$area.Right-$mini.Width))
+    }
     $scaleMenu.Header='위젯 크기  {0:0}%' -f ($S.scale*100)
     $scaleMenu.Items[0].IsEnabled=$S.scale -lt 2
     $scaleMenu.Items[1].IsEnabled=$S.scale -gt 0.7
@@ -125,7 +147,44 @@ function Read-MiniScale {
         Set-MiniScale $v -loading
     }catch{Set-MiniScale 1 -loading}
 }
+function Set-Folded([bool]$value,[switch]$loading){
+    if($value -eq $S.folded){return}
+    if(!$loading){
+        $S.foldRight=$mini.Left+$mini.Width
+        $S.foldCenter=$mini.Top+$mini.ActualHeight/2
+        Write-State $foldPath @{folded=$value;right=$S.foldRight;center=$S.foldCenter}
+    }
+    $S.folded=$value
+    $S.placed=$true
+    if($value){
+        $usageScroll.Visibility='Collapsed'
+        $foldButton.Content='◀';$foldButton.ToolTip='펼치기'
+    }else{
+        $usageScroll.Visibility='Visible'
+        $foldButton.Content='▶';$foldButton.ToolTip='접기'
+        $mini.Left=$S.foldRight-[Math]::Ceiling(244*$S.scale)
+    }
+    [Windows.Automation.AutomationProperties]::SetName($foldButton,$foldButton.ToolTip)
+    Set-MiniScale $S.scale -loading
+    $mini.UpdateLayout()
+    if(!$value){
+        $S.foldCenter=$null
+        @{x=$mini.Left;y=$mini.Top}|ConvertTo-Json|Set-Content $position -Encoding UTF8
+    }
+}
+function Read-Fold {
+    try{
+        $saved=Get-Content $foldPath -Raw -Encoding UTF8|ConvertFrom-Json
+        if($saved.folded -eq $true -and $null -ne $saved.right -and $null -ne $saved.center){
+            $S.foldRight=[math]::Max($area.Left+20*$S.scale,[math]::Min($area.Right,[double]$saved.right))
+            $S.foldCenter=[math]::Max($area.Top,[math]::Min($area.Bottom,[double]$saved.center))
+            Set-Folded $true -loading
+        }
+    }catch{if($TestUI){throw}}
+}
+$foldButton.Add_Click({Set-Folded (!$S.folded)})
 Read-MiniScale
+if(Test-Path $foldPath){Read-Fold}
 $scaleMenu.Items[0].Add_Click({Set-MiniScale ($S.scale+0.1)})
 $scaleMenu.Items[1].Add_Click({Set-MiniScale ($S.scale-0.1)})
 $scaleMenu.Items[2].Add_Click({Set-MiniScale 1})
@@ -481,6 +540,44 @@ if ($TestUI){
     try{$png.Save($output)}finally{$output.Dispose()}
     if(!$mini.IsVisible -or $w.IsVisible -or $stack.Children.Count -ne 6){throw 'compact'}
     function Test-Click($item){$item.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))}
+    $edge=$mini.Left+$mini.Width
+    $initialHeight=$mini.ActualHeight
+    $initialTop=$mini.Top
+    function Test-FoldClick {
+        $foldButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent)))
+        $mini.UpdateLayout()
+    }
+    Test-FoldClick
+    if(!$S.folded -or $usageScroll.IsVisible -or $mini.Width -gt 24 -or $mini.ActualHeight -gt 42){throw "fold $($mini.ActualHeight)"}
+    Draw-Mini
+    if($stack.Children.Count -ne 6 -or [math]::Abs($mini.Left+$mini.Width-$edge) -gt 1){throw 'folded refresh'}
+    $realProvider=$provider
+    $provider=Join-Path $dir 'fake-provider.ps1'
+    Set-Content $provider -Value '''{"Rows":[{"Name":"5시간","Pct":42,"Reset":null}]}''' -Encoding UTF8
+    $beforeFoldData=$S.data
+    $S.data=@{}
+    $deadline=(Get-Date).AddSeconds(30)
+    do{
+        Check-Accounts
+        Start-Sleep -Milliseconds 150
+    }until($S.data.Count -eq 6 -or (Get-Date) -gt $deadline)
+    if($S.data.Count -ne 6 -or $S.jobs.Count -or !$S.folded){throw 'folded jobs'}
+    foreach($rec in $A){if($S.data[$rec.id].Rows[0].Pct -ne 42){throw 'folded quota'}}
+    $S.data=$beforeFoldData
+    $S.next.Clear()
+    $provider=$realProvider
+    Draw-Mini
+    $S.folded=$false
+    Read-Fold
+    if(!$S.folded -or $foldButton.Content -ne '◀'){throw 'restore fold'}
+    Test-FoldClick
+    if(!$usageScroll.IsVisible -or $mini.Width -ne 244 -or $mini.ActualHeight -ne $initialHeight){throw 'unfold'}
+    if([math]::Abs($mini.Top-$initialTop) -gt 2){throw "fold position $initialTop $($mini.Top)"}
+    Test-FoldClick
+    Set-MiniScale 1.2
+    Test-FoldClick
+    if([Math]::Abs($mini.Width-293) -gt 1 -or $S.folded){throw "folded scale $($mini.Width) $($S.folded) $($S.scale)"}
+    Set-MiniScale 1
     $mini.ContextMenu.PlacementTarget=$mini
     $mini.ContextMenu.IsOpen=$true
     $mini.UpdateLayout()
