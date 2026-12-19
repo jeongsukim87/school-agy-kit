@@ -1,13 +1,15 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([ValidateSet('all','widgets','lesson','usage','shortcut','calendar')][string]$Only='all')
+$ErrorActionPreference = 'Stop'
 $gate = New-Object System.Threading.Mutex($false,'Local\SchoolWidgetLauncher')
 try {
-    try { $entered = $gate.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $entered = $true }
+    try { $entered = $gate.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $entered = $true }
     if (!$entered) { return }
     $homeDir = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'root.txt')).Trim()
     $calendar = Join-Path $homeDir 'widget\달력위젯.pyw'
     if (!(Test-Path -LiteralPath $calendar)) { $calendar=Join-Path $homeDir 'widget\kit_calendar.pyw' }
     $python = Join-Path $homeDir '.venv\Scripts\pythonw.exe'
     $usage = Join-Path $env:LOCALAPPDATA 'school-usage-widget\usage\widget.ps1'
+    $titles = @{lesson='다음 수업';usage='AI 사용량';shortcut='바로가기';calendar='캘린더'}
     $apps = [ordered]@{
         '다음 수업' = Join-Path $homeDir 'widget\시간표위젯.pyw'
         '바로가기' = Join-Path $homeDir 'widget\바로가기위젯.pyw'
@@ -28,8 +30,13 @@ try {
     $started = @()
     $errorsFound = @()
     foreach ($name in $apps.Keys) {
+        if ($Only -eq 'widgets' -and $name -eq '정렬판') { continue }
+        if ($titles.ContainsKey($Only) -and $titles[$Only] -ne $name) { continue }
         $path = $apps[$name]
-        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+            if ($titles.ContainsKey($Only)) { $errorsFound += $name }
+            continue
+        }
         if (Test-WidgetRunning $running $path) { continue }
         try {
 

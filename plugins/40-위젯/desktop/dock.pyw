@@ -64,14 +64,14 @@ def is_shortcut(pid):
             return False
 
 
-def folded_windows(verified):
+def widget_windows(verified, folded_only=True):
     found = {}
     @ENUM
     def visit(h, _):
-        if not u.IsWindowVisible(h) or u.IsIconic(h):
+        if folded_only and (not u.IsWindowVisible(h) or u.IsIconic(h)):
             return True
         x,y,w,hgt = rect(h)
-        if not (90 <= w <= 400 and abs(w*28/96-hgt) <= 2):
+        if folded_only and not (90 <= w <= 400 and abs(w*28/96-hgt) <= 2):
             return True
         name = C.create_unicode_buffer(80)
         u.GetClassNameW(h,name,len(name))
@@ -96,6 +96,10 @@ def folded_windows(verified):
     return found
 
 
+def folded_windows(verified):
+    return widget_windows(verified)
+
+
 class Dock:
     def __init__(self):
         self.root = r = tk.Tk()
@@ -116,6 +120,10 @@ class Dock:
         self.bar.bind("<Enter>",lambda e:self.bar.configure(bg="#414656"))
         self.bar.bind("<Leave>",lambda e:self.bar.configure(bg="#282A34"))
         self.menu = tk.Menu(r, tearoff=False, font=("맑은 고딕",10))
+        self.launch_menu = tk.Menu(self.menu, tearoff=0, font=("맑은 고딕",10),
+                                   postcommand=self.fill_launch_menu)
+        self.menu.add_cascade(label="위젯 켜기",menu=self.launch_menu)
+        self.menu.add_separator()
         self.menu.add_command(label="정렬", command=self.arrange)
         self.order = ORDER
         self.editor = None
@@ -157,6 +165,44 @@ class Dock:
         temp = CONF.with_suffix(".tmp")
         temp.write_text(json.dumps(dict(x=self.x,bottom=self.bottom,order=self.order,side=self.side.get(),free=sorted(self.free))),encoding="utf8")
         os.replace(temp,CONF)
+
+    def running_widgets(self):
+        return set(widget_windows(self.verified, folded_only=False))
+
+    def fill_launch_menu(self):
+        menu = self.launch_menu
+        menu.delete(0,"end")
+        active = self.running_widgets()
+        names = {"lesson":"다음 수업","usage":"AI 사용량","shortcut":"바로가기","calendar":"캘린더"}
+        try:
+            folder = Path(CONF.parent.joinpath("root.txt").read_text(encoding="utf-8-sig").strip())/"widget"
+            installed = {"lesson": (folder/"시간표위젯.pyw").is_file(),
+                         "shortcut": (folder/"바로가기위젯.pyw").is_file(),
+                         "calendar": any((folder/n).is_file() for n in ("달력위젯.pyw","kit_calendar.pyw")),
+                         "usage": (CONF.parent.parent/"school-usage-widget"/"usage"/"widget.ps1").is_file()}
+        except (ValueError,OSError):
+            installed = dict.fromkeys(ORDER,True)
+        available = {k for k in self.order if k not in active and installed[k]}
+        menu.add_command(label="꺼진 위젯 모두 켜기",state="normal" if available else "disabled",
+                         command=lambda:self.launch("widgets"))
+        menu.add_separator()
+        for key in self.order:
+            suffix = "  ·  실행 중" if key in active else "" if installed[key] else "  ·  미설치"
+            menu.add_command(label=names[key]+suffix,state="normal" if key in available else "disabled",
+                             command=lambda k=key:self.launch(k))
+
+    def launch(self, key):
+        from tkinter import messagebox
+        script = Path(__file__).resolve().with_name("Start-Widgets.ps1")
+        try:
+            if not script.is_file():
+                raise FileNotFoundError
+            shell = Path(os.environ["SystemRoot"])/"System32"/"WindowsPowerShell"/"v1.0"/"powershell.exe"
+            subprocess.Popen([str(shell),"-NoProfile","-NonInteractive","-WindowStyle","Hidden",
+                              "-ExecutionPolicy","Bypass","-File",str(script),"-Only",key],
+                             cwd=script.parent,creationflags=0x08000000)
+        except OSError:
+            messagebox.showerror("위젯 켜기","실행 도구를 찾을 수 없습니다. 정렬판을 다시 설치해 주세요.",parent=self.root)
 
     def popup(self,e):
         try:
@@ -357,11 +403,6 @@ class Dock:
 
     def layout(self):
         keys = [k for k in self.order if k in self.windows and k not in self.free]
-        if not self.windows:
-            self.root.withdraw()
-            self.targets = {}
-            self.height = 0
-            return
         gap = self.gap
         width = max((self.windows[k][1] for k in keys),default=0)
         height = sum(self.windows[k][2] for k in keys)+gap*(len(keys)-1) if keys else round(28*self.unit)
@@ -408,7 +449,7 @@ class Dock:
         if self.dragging:
             return
         now = folded_windows(self.verified)
-        changed = now != self.windows
+        changed = now != self.windows or not self.height
         for key in self.windows.keys()-now.keys():
             if key in self.free and u.IsWindowVisible(self.windows[key][0]):
                 self.free.discard(key)
