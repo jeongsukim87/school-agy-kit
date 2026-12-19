@@ -1,0 +1,49 @@
+--- a/widget/바로가기위젯.pyw
++++ b/widget/바로가기위젯.pyw
+@@ -487,6 +487,17 @@
+         except Exception:
+             # Pillow나 합성이 지원되지 않으면 기존 Tk 버튼으로 계속 사용할 수 있다.
+             self.clear_chip_layer()
++            self.chip_region(True)
++
++    def chip_region(self, fallback):
++        if self.hwnd():
++            region = None
++            if fallback:
++                g = ctypes.windll.gdi32
++                g.CreateRoundRectRgn.restype = wt.HRGN
++                radius = round(16*self.unit)
++                region = g.CreateRoundRectRgn(0, 0, self.root.winfo_width()+1, self.root.winfo_height()+1, radius, radius)
++            ctypes.windll.user32.SetWindowRgn(wt.HWND(self.hwnd()), wt.HRGN(region), True)
+ 
+     def clear_chip_layer(self):
+         if not getattr(self, "chip_layer", False):
+@@ -517,9 +528,10 @@
+                 raise ctypes.WinError()
+             ctypes.memmove(bits, pixels, len(pixels))
+             old = wt.HANDLE(g.SelectObject(dc, bitmap))
++            # A binary window region clips partially transparent corner pixels.
++            u.SetWindowRgn(hwnd, None, False)
+             if not self.chip_layer:
+                 style = u.GetWindowLongW(hwnd, -20)
+-                u.SetWindowRgn(hwnd, None, True)
+                 u.SetWindowLongW(hwnd, -20, style & ~0x80000)
+                 u.SetWindowLongW(hwnd, -20, style | 0x80000)
+                 self.chip_layer = True
+@@ -586,14 +598,8 @@
+             x, y = self.chip_saved
+         self.root.geometry("+%d+%d" % (x, y))
+         self.root.update_idletasks()
+-        if self.hwnd():
+-            region = None
+-            if folded:
+-                g = ctypes.windll.gdi32
+-                g.CreateRoundRectRgn.restype = wt.HRGN
+-                radius = round(16*self.unit)
+-                region = g.CreateRoundRectRgn(0, 0, self.root.winfo_width()+1, self.root.winfo_height()+1, radius, radius)
+-            ctypes.windll.user32.SetWindowRgn(wt.HWND(self.hwnd()), wt.HRGN(region), True)
++        if not folded:
++            self.chip_region(False)
+         self.dragging = True
+         try:
+             self.keep_visible()
