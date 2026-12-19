@@ -124,21 +124,25 @@ function Install-WidgetFold {
     $apply = @('-C', $Folder, 'apply', '--ignore-space-change', '--whitespace=nowarn')
     $labelPatch = Join-Path $Assets 'fold-label.patch'
     $palettePatch = Join-Path $Assets 'palette.patch'
-    foreach ($asset in @($labelPatch, $palettePatch)) {
+    $dragPatch = Join-Path $Assets 'drag.patch'
+    foreach ($asset in @($labelPatch, $palettePatch, $dragPatch)) {
         if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { return $false }
     }
     # 기존 설치는 마지막으로 적용된 패치를 확인한 후 이어서 설치한다.
-    $pending = @($patch, $labelPatch, $palettePatch)
+    $pending = @($patch, $labelPatch, $palettePatch, $dragPatch)
     $previous = $null
-    if ($code.Contains('self.swatches =')) {
-        $previous = $palettePatch
+    if ($code.Contains('def bind_move(')) {
+        $previous = $dragPatch
         $pending = @()
+    } elseif ($code.Contains('self.swatches =')) {
+        $previous = $palettePatch
+        $pending = @($dragPatch)
     } elseif ($code.Contains('def build_chip(')) {
         $previous = $labelPatch
-        $pending = @($palettePatch)
+        $pending = @($palettePatch, $dragPatch)
     } elseif ($code.Contains('def toggle_fold(') -or $code.Contains('def set_folded(') -or $code.Contains('shortcut_folded')) {
         $previous = $patch
-        $pending = @($labelPatch, $palettePatch)
+        $pending = @($labelPatch, $palettePatch, $dragPatch)
     }
     if ($previous) {
         $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $previous))
@@ -150,7 +154,7 @@ function Install-WidgetFold {
         $update = Invoke-InstallCommand $GitPath ($apply + @('--', $next))
         if ($update.ExitCode -ne 0) { return $false }
     }
-    return [IO.File]::ReadAllText($entry).Contains('self.swatches =')
+    return [IO.File]::ReadAllText($entry).Contains('def bind_move(')
 }
 
 function Read-InstalledPlugins {

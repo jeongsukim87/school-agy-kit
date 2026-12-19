@@ -1,0 +1,257 @@
+--- a/widget/바로가기위젯.pyw
++++ b/widget/바로가기위젯.pyw
+@@ -272,6 +272,12 @@
+ class Widget:
+     def __init__(self):
+-        st = load_state()
++        # Tk가 96 DPI로 그린 글자를 Windows가 다시 늘리지 않게 한다.
++        try:
++            ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-2))
++        except AttributeError:
++            pass
+         self.root = tk.Tk()
++        self.unit = round(self.root.winfo_fpixels("1i")) / 96
++        st = self.position_state()
+         self.bar_bg, self.hover_bg = "#202024", "#17171C"
+         self.root.overrideredirect(True)
+@@ -301,5 +307,5 @@
+         self.arrow.bind("<Enter>", lambda e: self.arrow.configure(bg=self.hover_bg))
+         self.arrow.bind("<Leave>", lambda e: self.arrow.configure(bg=self.bar_bg))
+-        self.arrow.bind("<ButtonRelease-1>", self.toggle_fold)
++        self.bind_move(self.arrow, self.toggle_fold)
+         self.arrow.bind("<Button-3>", self.menu)
+         self.restore_pending = st.get("shortcut_folded", False)
+@@ -312,5 +318,5 @@
+             b = tk.Label(fr, text=text, bg=self.bar_bg, fg=self.light_color(color), font=("Malgun Gothic", 10, "bold"), padx=9, pady=6, cursor="hand2")
+             b.pack(side="left")
+-            b.bind("<Button-1>", lambda e, s=site, c=cmd, t=text: self.request_click(s, c, t))
++            self.bind_move(b, lambda e, s=site, c=cmd, t=text: self.request_click(s, c, t))
+             b.bind("<Enter>", lambda e, w=b: w.configure(bg=self.hover_bg))
+             b.bind("<Leave>", lambda e, w=b: w.configure(bg=self.bar_bg))
+@@ -325,8 +331,6 @@
+         self.kw_build()
+         self.status = tk.Label(fr, text="", bg=self.bar_bg, fg="#8a7a68", font=("Malgun Gothic", 9), padx=6)
+-        for w in (fr, grip):
+-            w.bind("<ButtonPress-1>", self.press)
+-            w.bind("<B1-Motion>", self.drag)
+-            w.bind("<ButtonRelease-1>", self.release)
++        for w in (bar, fr, grip, self.status, self.kwbox):
++            self.bind_move(w)
+         for w in (fr, grip, self.status, *self.buttons.values()):
+             w.bind("<Button-3>", self.menu)
+@@ -336,4 +340,5 @@
+         self.network = Connection(self, fr, st.get("connection_mode"), save_state, PY, HERE, ENV)
+         self.root.protocol("WM_DELETE_WINDOW", self.network.quit)
++        self.bind_move(self.network.button, self.open_network_menu)
+         self.m.add_command(label="인증서 설정 (처음 한 번)", command=self.open_setup)
+         self.prewarm_var = tk.BooleanVar(value=self.prewarm)
+@@ -366,4 +371,13 @@
+     def build_chip(self, bar, st):
+         self.bar = bar
++        # Tk 글꼴은 DPI를 따르지만 픽셀로 지정한 패딩은 자동 변환되지 않는다.
++        def scale_padding(w):
++            if w.winfo_class() not in ("Frame", "Label"):
++                return
++            for key in ("padx", "pady"):
++                w.configure(**{key: round(w.winfo_pixels(w.cget(key)) * self.unit)})
++            for child in w.winfo_children():
++                scale_padding(child)
++        scale_padding(bar)
+         self.palette = {
+             "검정": "#202024", "남색": "#182D49", "청록": "#103C3A",
+@@ -384,7 +398,7 @@
+             colors.add_radiobutton(image=swatch, variable=self.theme, value=label, command=self.change_background)
+         self.m.insert_cascade(0, label="배경색", menu=colors)
++        self.chip_layer = False
+         self.chip_drag = None
+         self.chip_saved = st.get("shortcut_chip")
+-        self.unit = self.root.winfo_fpixels("1i") / 96
+         u = self.unit
+         c = self.chip = tk.Canvas(self.root, width=round(96*u), height=round(28*u),
+@@ -398,6 +412,6 @@
+         c.bind("<ButtonRelease-1>", self.chip_release)
+         c.bind("<Button-3>", self.menu)
+-        c.bind("<Enter>", lambda e: c.configure(bg=self.hover_bg))
+-        c.bind("<Leave>", lambda e: c.configure(bg=self.bar_bg))
++        c.bind("<Enter>", lambda e: self.paint_chip(True))
++        c.bind("<Leave>", lambda e: self.paint_chip(False))
+         self.change_background(False)
+ 
+@@ -443,6 +457,82 @@
+         self.root.configure(bg=self.bar_bg)
+         self.chip.configure(bg=self.bar_bg)
++        self.paint_chip()
+         if persist:
+             save_state(shortcut_background=self.theme.get())
++
++    def paint_chip(self, hover=False):
++        if not self.folded:
++            return
++        bg = self.hover_bg if hover else self.bar_bg
++        self.chip.configure(bg=bg)
++        try:
++            from PIL import Image, ImageDraw, ImageFont
++            import os
++            width, height = self.chip.winfo_width(), self.chip.winfo_height()
++            if width < 20:
++                return
++            # 4배 해상도에서 그린 뒤 가장자리의 부분 투명도를 유지한다.
++            image = Image.new("RGBA", (384, 112))
++            draw = ImageDraw.Draw(image)
++            draw.rounded_rectangle((0, 0, 383, 111), radius=32, fill=bg)
++            draw.ellipse((40, 42, 67, 69), fill=self.chip.itemcget(self.chip_dot, "fill"))
++            font = ImageFont.truetype(os.path.join(os.environ["WINDIR"], "Fonts", "malgunbd.ttf"), 48)
++            text = "바로가기"
++            x0, y0, x1, y1 = draw.textbbox((0, 0), text, font=font)
++            draw.text((192-(x1+x0)//2, 56-(y1+y0)//2), text, font=font,
++                      fill=self.chip.itemcget(self.chip_title, "fill"))
++            draw.line([(344, 40), (328, 56), (344, 72)], fill=self.arrow_fg, width=6, joint="curve")
++            pixels = image.resize((width, height), Image.Resampling.LANCZOS).convert("RGBa")
++            self.present_chip(width, height, pixels.tobytes("raw", "BGRa"))
++        except Exception:
++            # Pillow나 합성이 지원되지 않으면 기존 Tk 버튼으로 계속 사용할 수 있다.
++            self.clear_chip_layer()
++
++    def clear_chip_layer(self):
++        if not getattr(self, "chip_layer", False):
++            return
++        u = ctypes.windll.user32
++        hwnd = wt.HWND(self.hwnd())
++        u.SetWindowLongW(hwnd, -20, u.GetWindowLongW(hwnd, -20) & ~0x80000)
++        self.chip_layer = False
++        u.RedrawWindow(hwnd, None, None, 0x485)
++
++    def present_chip(self, width, height, pixels):
++        u, g = ctypes.windll.user32, ctypes.windll.gdi32
++        hwnd = wt.HWND(self.hwnd())
++        if not hwnd:
++            return
++        g.CreateCompatibleDC.restype = wt.HDC
++        g.CreateDIBSection.restype = wt.HBITMAP
++        g.SelectObject.restype = wt.HANDLE
++        dc = wt.HDC(g.CreateCompatibleDC(None))
++        if not dc:
++            raise ctypes.WinError()
++        bitmap = old = None
++        try:
++            header = (wt.DWORD * 10)(40, width, -height, 1 | (32 << 16))
++            bits = ctypes.c_void_p()
++            bitmap = wt.HBITMAP(g.CreateDIBSection(dc, header, 0, ctypes.byref(bits), None, 0))
++            if not bitmap or not bits.value:
++                raise ctypes.WinError()
++            ctypes.memmove(bits, pixels, len(pixels))
++            old = wt.HANDLE(g.SelectObject(dc, bitmap))
++            if not self.chip_layer:
++                style = u.GetWindowLongW(hwnd, -20)
++                u.SetWindowRgn(hwnd, None, True)
++                u.SetWindowLongW(hwnd, -20, style & ~0x80000)
++                u.SetWindowLongW(hwnd, -20, style | 0x80000)
++                self.chip_layer = True
++            blend = (ctypes.c_ubyte * 4)(0, 0, 255, 1)
++            size, origin = wt.SIZE(width, height), wt.POINT(0, 0)
++            if not u.UpdateLayeredWindow(hwnd, None, None, ctypes.byref(size), dc,
++                                         ctypes.byref(origin), 0, blend, 2):
++                raise ctypes.WinError()
++        finally:
++            if old:
++                g.SelectObject(dc, old)
++            if bitmap:
++                g.DeleteObject(bitmap)
++            g.DeleteDC(dc)
+ 
+     def chip_press(self, e):
+@@ -471,5 +561,5 @@
+             self.root.update_idletasks()
+             self.chip_saved = [self.root.winfo_x(), self.root.winfo_y()]
+-            save_state(shortcut_chip=self.chip_saved)
++            save_state(chip_scale=self.unit, shortcut_chip=self.chip_saved)
+         else:
+             self.set_folded(False)
+@@ -487,4 +577,5 @@
+             self.chip.pack()
+         else:
++            self.clear_chip_layer()
+             self.chip.pack_forget()
+             self.bar.pack()
+@@ -510,21 +601,68 @@
+         finally:
+             self.dragging = False
+-        if not folded:
++        if folded:
++            self.paint_chip()
++        else:
+             self.chip_saved = None
+-            save_state(x=self.root.winfo_x(), y=self.root.winfo_y(), shortcut_chip=None)
++            save_state(bar_scale=self.unit, x=self.root.winfo_x(), y=self.root.winfo_y(), shortcut_chip=None)
+ 
+     # ── 끌기 ──
+-    def press(self, e):
++    def open_network_menu(self, event):
++        button = self.network.button
++        menu = button.nametowidget(button.cget("menu"))
++        menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
++
++    def position_state(self):
++        st = load_state().copy()
++        # 기존 좌표는 96 DPI 기준이다. 접힌 위치와 펼친 위치는 별개로 보정한다.
++        for key in ("x", "y"):
++            if key in st:
++                st[key] = round(st[key] * self.unit / (st.get("bar_scale") or 1))
++        chip = st.get("shortcut_chip")
++        if isinstance(chip, list) and len(chip) == 2 and all(isinstance(n, int) for n in chip):
++            st["shortcut_chip"] = [round(n * self.unit / (st.get("chip_scale") or 1)) for n in chip]
++        return st
++
++    def bind_move(self, widget, action=None):
++        # 일반 버튼은 놓을 때만 실행한다. Tk의 기본 Menubutton 동작도 누르는 동안 보류한다.
++        widget.bind("<ButtonPress-1>", lambda e: self.press(e, action))
++        widget.bind("<B1-Motion>", self.drag)
++        widget.bind("<ButtonRelease-1>", self.release)
++
++    def press(self, e, action=None):
+         self.dragging = True
++        self.moved = False
++        self.pending_click = action
+         self.sx, self.sy = e.x_root, e.y_root
+         self.wx, self.wy = self.root.winfo_x(), self.root.winfo_y()
++        return "break"
+ 
+     def drag(self, e):
+-        self.root.geometry("+%d+%d" % (self.wx + e.x_root - self.sx, self.wy + e.y_root - self.sy))
++        if not self.dragging:
++            return "break"
++        dx, dy = e.x_root - self.sx, e.y_root - self.sy
++        if not self.moved and max(abs(dx), abs(dy)) < 4*self.unit:
++            return "break"
++        self.moved = True
++        self.pending_click = None
++        self.root.geometry("+%d+%d" % (self.wx + dx, self.wy + dy))
++        return "break"
+ 
+     def release(self, e):
++        if not self.dragging:
++            return "break"
++        self.drag(e)
++        action = self.pending_click
++        self.pending_click = None
+         self.dragging = False
+-        self.keep_visible()                      # 화면 밖으로 끌어 놓았으면 안으로 되돌린 뒤 저장
+-        save_state(x=self.root.winfo_x(), y=self.root.winfo_y())
++        if self.moved:
++            self.root.update_idletasks()
++            save_state(bar_scale=self.unit, x=self.root.winfo_x(), y=self.root.winfo_y())
++            self.keep_visible()
++            self.root.update_idletasks()
++            save_state(bar_scale=self.unit, x=self.root.winfo_x(), y=self.root.winfo_y())
++        elif action and 0 <= e.x < e.widget.winfo_width() and 0 <= e.y < e.widget.winfo_height():
++            action(e)
++        return "break"
+ 
+     # ── 안 보이게 되지 않게 ──
+@@ -955,5 +1093,5 @@
+             lb = tk.Label(self.kwbox, text=kw + " ·", bg=self.bar_bg, fg=self.readable(KW_NONE), font=("Malgun Gothic", 9, "bold"), padx=3, pady=6, cursor="hand2")
+             lb.pack(side="left")
+-            lb.bind("<Button-1>", lambda e, k=kw: self.kw_click(k))
++            self.bind_move(lb, lambda e, k=kw: self.kw_click(k))
+             lb.bind("<Button-3>", self.menu)
+             lb.bind("<Enter>", lambda e, w=lb: w.configure(bg=self.hover_bg))
