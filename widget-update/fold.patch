@@ -1,0 +1,86 @@
+--- a/widget/바로가기위젯.pyw
++++ b/widget/바로가기위젯.pyw
+@@ -290,6 +290,19 @@
+         self.ev_ack = k.CreateEventW(None, False, False, ACK_EVENT)
+ 
+-        fr = tk.Frame(self.root, bg=BG, highlightbackground=LINE, highlightthickness=1)
+-        fr.pack()
++        bar = tk.Frame(self.root, bg=BG, highlightbackground=LINE, highlightthickness=1)
++        bar.pack()
++        self.folded = False
++        self.body = fr = tk.Frame(bar, bg=BG)
++        fr.pack(side="left")
++        self.arrow = tk.Label(bar, text="▶", bg=BG, fg="#80551e", font=("Malgun Gothic", 10),
++                              padx=1, pady=4, cursor="hand2")
++        self.arrow.pack(side="right", fill="y")
++        self.arrow.bind("<Enter>", lambda e: self.arrow.configure(bg="#f3e9da"))
++        self.arrow.bind("<Leave>", lambda e: self.arrow.configure(bg=BG))
++        self.arrow.bind("<ButtonRelease-1>", self.toggle_fold)
++        self.arrow.bind("<Button-3>", self.menu)
++        self.restore_pending = st.get("shortcut_folded", False)
++        if self.restore_pending:
++            self.root.after(100, self.restore_fold)
+         grip = tk.Label(fr, text="⋮", bg=BG, fg="#b5a593", font=("Malgun Gothic", 12), cursor="fleur", padx=4)
+         grip.pack(side="left", fill="y")
+@@ -311,6 +324,4 @@
+         self.kw_build()
+         self.status = tk.Label(fr, text="", bg=BG, fg="#8a7a68", font=("Malgun Gothic", 9), padx=6)
+-        self.spacer = tk.Label(fr, text=" ", bg=BG, font=("Malgun Gothic", 12), padx=4)   # 왼쪽 ⋮ 와 같은 폭 → 좌우 대칭
+-        self.spacer.pack(side="left", fill="y")
+         for w in (fr, grip):
+             w.bind("<ButtonPress-1>", self.press)
+@@ -333,4 +344,36 @@
+         self.m.add_command(label="위젯용 크롬 창 닫기", command=self.close_chrome)
+         self.m.add_command(label="위젯 끄기", command=self.network.quit)
++
++    def restore_fold(self):
++        if not self.restore_pending:
++            return
++        self.restore_pending = False
++        self.keep_visible()
++        self.set_folded(True)
++
++    def toggle_fold(self, event):
++        if not (0 <= event.x < self.arrow.winfo_width() and 0 <= event.y < self.arrow.winfo_height()):
++            return
++        self.restore_pending = False
++        self.set_folded(not self.folded)
++        save_state(shortcut_folded=self.folded)
++
++    def set_folded(self, folded):
++        if self.folded == folded:
++            return
++        self.root.update_idletasks()
++        right = self.root.winfo_x() + self.root.winfo_width()
++        center = self.root.winfo_y() + self.root.winfo_height() // 2
++        self.folded = folded
++        if folded:
++            self.body.pack_forget()
++        else:
++            self.body.pack(side="left")
++        self.arrow.configure(text="◀" if folded else "▶")
++        self.root.update_idletasks()
++        x = right - self.root.winfo_width()
++        y = center - self.root.winfo_height() // 2
++        self.root.geometry("+%d+%d" % (x, y))
++        self.keep_visible()
+ 
+     # ── 끌기 ──
+@@ -378,4 +421,8 @@
+     def come_back(self):
+         """바로가기를 또 눌렀다 — 숨었든 화면 밖이든 앞으로 꺼내고 «여기 있어요» 라고 알린다."""
++        if self.folded or self.restore_pending:
++            self.restore_pending = False
++            self.set_folded(False)
++            save_state(shortcut_folded=False)
+         self.keep_visible(raise_=True)
+         self.say("여기 있어요!", "#2f7d4f", 3000)
+@@ -390,6 +437,6 @@
+         if text:
+             self.status.configure(text=text, fg=color)
+-            if not self.status.winfo_ismapped():
+-                self.status.pack(side="left", before=self.spacer)
++            if not self.status.winfo_manager():
++                self.status.pack(side="left")
+         else:
+             self.status.configure(text="")

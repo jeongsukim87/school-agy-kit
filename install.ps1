@@ -110,6 +110,29 @@ function Install-WidgetMode {
             (Get-FileHash -LiteralPath $helper).Hash -eq (Get-FileHash -LiteralPath $source).Hash)
 }
 
+function Install-WidgetFold {
+    param([string]$Folder, [string]$GitPath, [string]$Assets)
+
+    $entry = Join-Path $Folder 'widget\바로가기위젯.pyw'
+    $patch = Join-Path $Assets 'fold.patch'
+    if (-not $GitPath -or -not (Test-Path -LiteralPath $entry -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $patch -PathType Leaf)) { return $false }
+    $code = [IO.File]::ReadAllText($entry)
+    if (-not $code.Contains('def request_click(') -or
+        -not $code.Contains('self.network.request(site, cmd, text)')) { return $false }
+
+    $apply = @('-C', $Folder, 'apply', '--ignore-space-change', '--whitespace=nowarn')
+    if ($code.Contains('def toggle_fold(') -or $code.Contains('def set_folded(') -or $code.Contains('shortcut_folded')) {
+        # 이미 적용된 패치만 인정하고, 다른 구현이나 일부만 적용된 파일은 건드리지 않는다.
+        $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $patch))
+        return ($reverse.ExitCode -eq 0)
+    }
+    $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $patch))
+    if ($check.ExitCode -ne 0) { return $false }
+    $update = Invoke-InstallCommand $GitPath ($apply + @('--', $patch))
+    return ($update.ExitCode -eq 0 -and [IO.File]::ReadAllText($entry).Contains('def toggle_fold('))
+}
+
 function Read-InstalledPlugins {
     $result = Invoke-InstallCommand $agyCommand.Source @('plugin', 'list', '--json')
     if ($result.ExitCode -ne 0) {
@@ -274,6 +297,12 @@ if (Test-Path -LiteralPath $WorkRoot) {
         ($PrepareOnly -or $All -or -not $Only -or '40' -in $requestedNumbers)) {
         if (-not $git -or -not (Install-ClickConfirmation $WorkRoot $git.Source (Join-Path $PSScriptRoot 'widget-update'))) {
             Write-Warning '바로가기 위젯 버전이 다르거나 Git이 없어 실행 확인을 적용하지 못했습니다. 기존 파일을 유지합니다.'
+        } elseif (Test-Path -LiteralPath (Join-Path $WorkRoot 'widget\widget_connection.py') -PathType Leaf) {
+            $assets = Join-Path $PSScriptRoot 'widget-update'
+            if (-not (Install-WidgetMode $WorkRoot $git.Source $assets) -or
+                -not (Install-WidgetFold $WorkRoot $git.Source $assets)) {
+                Write-Warning '기존 접속 모드나 위젯 버전이 달라 접기 기능을 적용하지 못했습니다.'
+            }
         }
     }
 } else {
@@ -310,9 +339,10 @@ if (Test-Path -LiteralPath $WorkRoot) {
             if ($missingFiles.Count -gt 0) {
                 $workError = "받은 저장소에 $($missingFiles -join ', ') 파일이 없습니다. 강사에게 저장소 주소를 확인해 주세요."
             } elseif (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
-                      (-not (Install-WidgetMode $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')) -or
-                       -not (Install-ClickConfirmation $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')))) {
-                $workError = '받은 위젯에 접속 모드와 실행 확인을 적용할 수 없습니다. 새 작업 폴더를 만들지 않았습니다. 키트 버전을 확인해 주세요.'
+                      (-not (Install-ClickConfirmation $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')) -or
+                       -not (Install-WidgetMode $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')) -or
+                       -not (Install-WidgetFold $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')))) {
+                $workError = '받은 위젯에 실행 확인, 접속 모드, 접기 기능을 적용할 수 없습니다. 새 작업 폴더를 만들지 않았습니다. 키트 버전을 확인해 주세요.'
             } else {
                 # 이동 직전에 같은 이름의 폴더가 생겨도 내용을 합치거나 덮어쓰지 않습니다.
                 [IO.Directory]::Move($stage, $target)
