@@ -392,6 +392,17 @@ if (Test-Path -LiteralPath $WorkRoot) {
     }
 }
 
+# Only attach to the supported shortcut build after all UI patches are present.
+if (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
+    ($PrepareOnly -or $All -or -not $Only -or '40' -in $requestedNumbers)) {
+    $desktopTools = Join-Path $PSScriptRoot 'plugins\40-위젯\desktop'
+    $shortcutFile = Join-Path $WorkRoot 'widget\바로가기위젯.pyw'
+    if (Test-Path -LiteralPath $shortcutFile -PathType Leaf) {
+        try { & (Join-Path $desktopTools 'enable.ps1') -Entry $shortcutFile -Kind shortcut }
+        catch { Write-Warning '바로가기 위젯의 자동 업데이트를 준비하지 못했습니다. 기존 기능은 유지됩니다.' }
+    }
+}
+
 $pythonStep = if ($PrepareOnly) { '[2/2]' } else { '[3/4]' }
 Write-Host "$pythonStep 파이썬 가상환경(.venv)과 필요한 부품을 준비합니다. 몇 분 걸릴 수 있습니다."
 $setupPath = Join-Path $WorkRoot 'setup.ps1'

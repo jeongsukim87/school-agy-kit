@@ -18,7 +18,13 @@ foreach ($path in @($python,$pythonw,$source,(Join-Path $root 'teacher_config.py
 if ($LASTEXITCODE) { throw '키트 가상환경에 Pillow, google-auth, requests, google-api-python-client가 필요합니다.' }
 if (!(Test-Path -LiteralPath $folder -PathType Container)) { throw '키트의 widget 폴더를 찾지 못했습니다.' }
 $exists = Test-Path -LiteralPath $dest -PathType Leaf
-if ($exists -and (Get-FileHash -LiteralPath $dest).Hash -eq (Get-FileHash -LiteralPath $source).Hash) {
+$same = $false
+if ($exists) {
+    $body = [IO.File]::ReadAllText($dest)
+    $withoutLoader = $body -replace '(?ms)^# school-widget-loader-v1\r?\n.*?^# end-school-widget-loader\s*',''
+    $same = $withoutLoader.Trim() -ceq [IO.File]::ReadAllText($source).Trim()
+}
+if ($same) {
     Write-Output '최신 캘린더 위젯이 이미 설치되어 있습니다.'
 } else {
     if ($exists) {
@@ -32,6 +38,7 @@ if ($exists -and (Get-FileHash -LiteralPath $dest).Hash -eq (Get-FileHash -Liter
     }
     Write-Output '구글 캘린더 위젯을 설치했습니다.'
 }
+& (Join-Path (Split-Path $PSScriptRoot) 'desktop\enable.ps1') -Kind calendar -Entry $dest
 if ($Start) {
     Start-Process -FilePath $pythonw -ArgumentList ('"'+$dest+'"') -WorkingDirectory $root -WindowStyle Hidden
 }
