@@ -50,6 +50,43 @@ class LessonUI:
         if self.state.get("folded"):
             self.toggle_fold()
 
+    def find_school(self):
+        # Some older settings screens passed timeout= to a one-argument UI adapter.
+        if self._search_adapter is None:
+            return super().find_school()
+        query = self.v_find.get().strip()
+        if not query:
+            self.set_msg.configure(text="학교 찾기 칸에 이름을 입력해 주세요.")
+            return
+        import queue, threading, time
+        win = self.win
+        self.found = []
+        self.find_list.delete(0, "end")
+        self.set_msg.configure(text="찾는 중…")
+        result = self._search_result = queue.Queue()
+        deadline = time.monotonic()+60
+        def worker():
+            try:
+                result.put(self._search_adapter(["--search",query]))
+            except Exception:
+                result.put(None)
+        def finish():
+            if win is not self.win or not win.winfo_exists() or result is not self._search_result:
+                return
+            if time.monotonic() > deadline:
+                self.set_msg.configure(text="응답이 늦습니다. 잠시 뒤 다시 찾아주세요.")
+                return
+            if result.empty():
+                self.root.after(120,finish)
+                return
+            response = result.get()
+            if not isinstance(response,dict) or not response.get("ok"):
+                self.set_msg.configure(text="검색하지 못했습니다. 연결을 확인하고 다시 시도하세요.")
+                return
+            self.show_found(response)
+        threading.Thread(target=worker,daemon=True).start()
+        self.root.after(100,finish)
+
     def apply_theme(self, name=None):
         super().apply_theme(name)
         if not hasattr(self, "chip"):
@@ -211,7 +248,7 @@ class LessonUI:
             "하늘": "#D3E9FF", "민트": "#C5F2E3", "라벤더": "#E5DAFF",
             "크림": "#FFF1C6", "살구": "#FFDCC6", "핑크": "#FFD3E5",
         }
-        self.palette.update(dict(THEMES))
+        self.palette.update({name: color for name, color in THEMES if name in self.palette})
         name = self.conf.get("theme", "기본")
         self.theme = tk.StringVar(value=name if name in self.palette else "기본")
         colors = tk.Menu(self.menu, tearoff=0)
@@ -433,5 +470,5 @@ def extend(host):
                    "갈색":"#402C24", "로즈":"#762D50", "핑크":"#FFD3E5"})
     THEMES = env["THEMES"] = list(colors.items())
     class Lesson(LessonUI, host):
-        pass
+        _search_adapter = staticmethod(env["run_engine"]) if env.get("VERSION")=="1.4" and "run_engine" in env else None
     return Lesson

@@ -110,19 +110,60 @@ function Set-Background($name,[switch]$loading){
     $chip.Children[0].Fill=$S.good
     $chip.Children[1].Foreground=$S.ink
     $chip.Children[2].Stroke=$S.hint
-    foreach($item in $themeMenu.Items){$item.IsChecked=$item.Tag -eq $name}
+    $S.selectedColor=$name
+    foreach($item in $colorGrid.Children){
+        $item.BorderBrush=if($item.Tag -eq $name){'#475EEF'}else{'Transparent'}
+        $item.Content.Visibility=if($item.Tag -eq $name){'Visible'}else{'Hidden'}
+    }
     if(!$loading){Write-State $themePath @{name=$name};Draw-Mini}
 }
+[xml]$paletteXaml=@'
+<Popup xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Placement="MousePoint" StaysOpen="False" AllowsTransparency="True">
+  <Border Background="White" BorderBrush="#CFD3DE" BorderThickness="1" CornerRadius="8" Padding="9,8">
+    <UniformGrid Columns="6" Name="Colors"/>
+  </Border>
+</Popup>
+'@
+$colorPopup=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $paletteXaml))
+$colorGrid=$colorPopup.Child.Child
+$themeMenu.Header='배경색…'
+$themeMenu.Add_Click({
+    [void]$mini.Dispatcher.BeginInvoke([Action]{
+        $colorPopup.IsOpen=$true
+        foreach($item in $colorGrid.Children){if($item.Tag -eq $S.selectedColor){[void]$item.Focus();break}}
+    },[Windows.Threading.DispatcherPriority]::Input)
+})
+$colorPopup.Child.Add_PreviewKeyDown({param($sender,$event)
+    if($event.Key -eq 'Escape'){$colorPopup.IsOpen=$false}
+})
 foreach($name in $themes.Keys){
-    $choice=New-Object Windows.Controls.MenuItem
-    $swatch=New-Object Windows.Controls.Border
-    $swatch.Width=82;$swatch.Height=17;$swatch.CornerRadius='4'
-    $swatch.Background=$themes[$name];$swatch.BorderBrush='#30000000';$swatch.BorderThickness='1'
-    $choice.Header=$swatch;$choice.Tag=$name;$choice.ToolTip=$name
+    [xml]$dotXml=@'
+<Button xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="34" Height="34" Cursor="Hand">
+ <Button.Template>
+  <ControlTemplate TargetType="Button">
+   <Grid Background="Transparent">
+    <Ellipse Name="hover" Fill="Transparent" Width="34" Height="34"/>
+    <Ellipse Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1.6" Width="31" Height="31"/>
+    <Ellipse Fill="{TemplateBinding Background}" Stroke="#20000000" Width="25" Height="25"/>
+    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+   </Grid>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Fill" Value="#E5E9FB"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="hover" Property="Fill" Value="#EFF2FA"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate>
+ </Button.Template>
+ <Path Data="M 0,5 L 4,9 L 12,0" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Hidden"/>
+</Button>
+'@
+    $choice=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $dotXml))
+    $choice.Background=$themes[$name]
+    $choice.Content.Stroke=if($choice.Background.Color.R -gt 160){'#202436'}else{'White'}
+    $choice.Tag=$name
+    $choice.ToolTip=$name
     [Windows.Automation.AutomationProperties]::SetName($choice,$name)
-    $choice.IsCheckable=$true
-    $choice.Add_Click({param($sender,$event) Set-Background $sender.Tag})
-    [void]$themeMenu.Items.Add($choice)
+    $choice.Add_Click({param($sender,$event) $colorPopup.IsOpen=$false; Set-Background $sender.Tag})
+    [void]$colorGrid.Children.Add($choice)
 }
 try{$themeName=(Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name}catch{$themeName='검정'}
 Set-Background $themeName -loading
@@ -733,9 +774,10 @@ if ($TestUI){
     if($grip.IsVisible -or !$S.folded -or $usageScroll.IsVisible -or [math]::Abs($mini.Width-96) -gt 1 -or [math]::Abs($mini.ActualHeight-28) -gt 1){throw "fold $($mini.ActualHeight)"}
     Draw-Mini
     if($stack.Children.Count -ne 6 -or [math]::Abs($mini.Left+$mini.Width-$edge) -gt 1){throw 'folded refresh'}
-    foreach($option in $themeMenu.Items){
-        Test-Click $option
-        if(!$option.IsChecked -or $mini.Content.Background.Color.ToString() -ne ('#FF'+$themes[$option.Tag].Substring(1))){throw 'background'}
+    if($colorGrid.Children.Count -ne 12){throw "palette"}
+    foreach($option in $colorGrid.Children){
+        $option.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent)))
+        if($option.Content.Visibility -ne "Visible" -or $mini.Content.Background.Color.ToString() -ne ('#FF'+$themes[$option.Tag].Substring(1))){throw 'background'}
     }
     if((Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name -ne '핑크'){throw 'saved color'}
     if(!$S.light -or $chip.Children[1].Foreground.Color.R -gt 80 -or $stack.Children[0].Children[1].Children[0].Children[0].Foreground.Color.R -gt 80){throw 'pink contrast'}

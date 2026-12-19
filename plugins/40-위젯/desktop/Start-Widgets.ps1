@@ -1,0 +1,61 @@
+﻿$ErrorActionPreference = 'Stop'
+$gate = New-Object System.Threading.Mutex($false,'Local\SchoolWidgetLauncher')
+try {
+    try { $entered = $gate.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $entered = $true }
+    if (!$entered) { return }
+    $homeDir = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'root.txt')).Trim()
+    $calendar = Join-Path $homeDir 'widget\달력위젯.pyw'
+    if (!(Test-Path -LiteralPath $calendar)) { $calendar=Join-Path $homeDir 'widget\kit_calendar.pyw' }
+    $python = Join-Path $homeDir '.venv\Scripts\pythonw.exe'
+    $usage = Join-Path $env:LOCALAPPDATA 'school-usage-widget\usage\widget.ps1'
+    $apps = [ordered]@{
+        '다음 수업' = Join-Path $homeDir 'widget\시간표위젯.pyw'
+        '바로가기' = Join-Path $homeDir 'widget\바로가기위젯.pyw'
+        '캘린더' = $calendar
+        '정렬판' = Join-Path $PSScriptRoot 'dock.pyw'
+        'AI 사용량' = $usage
+    }
+    function Get-WidgetCommands {
+        Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' or Name='python.exe' or Name='powershell.exe' or Name='pwsh.exe'" |
+            Where-Object { $_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId -and $_.ProcessId -ne $PID } |
+            ForEach-Object { if ($_.CommandLine) { $_.CommandLine.Replace('/','\') } }
+    }
+    function Test-WidgetRunning($commands,$path) {
+        $pattern = '(?:^|[\s"])'+[regex]::Escape($path)+'(?=["\s]|$)'
+        return [bool]($commands -match $pattern)
+    }
+    $running = @(Get-WidgetCommands)
+    $started = @()
+    $errorsFound = @()
+    foreach ($name in $apps.Keys) {
+        $path = $apps[$name]
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        if (Test-WidgetRunning $running $path) { continue }
+        try {
+
+            if ($path -eq $usage) {
+                Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList ('-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "'+$path+'"') -WindowStyle Hidden
+            } else {
+                Start-Process -FilePath $python -ArgumentList ('"'+$path+'"') -WorkingDirectory (Split-Path $path) -WindowStyle Hidden
+            }
+            $started += $name
+        } catch { $errorsFound += $name }
+    }
+    if ($started.Count) {
+        Start-Sleep -Seconds 4
+        $running = @(Get-WidgetCommands)
+        foreach ($name in $started) {
+            if (!(Test-WidgetRunning $running $apps[$name])) { $errorsFound += $name }
+        }
+    }
+    if ($errorsFound.Count) {
+        Add-Type -AssemblyName PresentationFramework
+        [void][Windows.MessageBox]::Show("실행을 확인하지 못한 위젯이 있습니다.`n"+($errorsFound -join ', '),'위젯 모두 켜기')
+    }
+} catch {
+    Add-Type -AssemblyName PresentationFramework
+    [void][Windows.MessageBox]::Show('위젯 실행 상태를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','위젯 모두 켜기')
+} finally {
+    if ($entered) { $gate.ReleaseMutex() }
+    $gate.Dispose()
+}

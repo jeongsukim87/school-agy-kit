@@ -66,12 +66,101 @@ def prepare(base, kind):
     return "새 버전을 받았습니다. 다음 실행 때 적용됩니다."
 
 
+def palette_window(widget):
+    """A keyboard-accessible, two-row paint palette at the pointer."""
+    r = widget.root
+    win = tk.Toplevel(r)
+    win.withdraw()
+    win.overrideredirect(True)
+    win.attributes("-topmost", True)
+    win.configure(bg="#CFD3DE", padx=1, pady=1)
+    box = tk.Frame(win, bg="#FFFFFF", padx=9, pady=8)
+    box.pack()
+    colors = list(widget.palette.items())
+    selected = widget.theme.get()
+    scale = r.winfo_fpixels("1i")/96
+    step = round(34*scale)
+    images = []
+    buttons = []
+    def dismiss(event=None):
+        if win.winfo_exists():
+            win.destroy()
+    def choose(name):
+        dismiss()
+        widget.theme.set(name)
+        widget.change_background()
+    def icon(color, checked):
+        from PIL import Image, ImageDraw, ImageTk
+        im = Image.new("RGBA", (136,136))
+        draw = ImageDraw.Draw(im)
+        if checked:
+            draw.ellipse((4,4,131,131), outline="#475EEF", width=7)
+        draw.ellipse((17,17,118,118), fill=color, outline="#00000020", width=2)
+        if checked:
+            ink = "#202436" if int(color[1:3],16)>160 else "white"
+            draw.line([(44,68),(61,85),(92,51)], fill=ink, width=9, joint="curve")
+        return ImageTk.PhotoImage(im.resize((step,step), Image.Resampling.LANCZOS), master=win)
+    for i,(name,color) in enumerate(colors):
+        b = tk.Button(box, command=lambda key=name: choose(key), bd=0, relief="flat",
+                      bg="white", activebackground="#E8EBFF", cursor="hand2",
+                      highlightthickness=0, padx=0, pady=0, takefocus=True)
+        try:
+            images.append(icon(color, name==selected))
+            b.configure(image=images[-1])
+        except (ImportError, AttributeError):
+            b.configure(text="◉" if name==selected else "●", fg=color,
+                        font=("Segoe UI Symbol",-round(step*0.8)))
+        b.grid(row=i//6,column=i%6)
+        b.bind("<Enter>", lambda e:e.widget.configure(bg="#EFF2FA"))
+        b.bind("<Leave>", lambda e:e.widget.configure(bg="white"))
+        b.bind("<FocusIn>", lambda e:e.widget.configure(bg="#FFFFFF" if e.widget==buttons[focus] else "#E9EDFB"))
+        b.bind("<FocusOut>", lambda e:e.widget.configure(bg="white"))
+        b.bind("<Return>", lambda e:e.widget.invoke())
+        buttons.append(b)
+    win.icons = images
+    win.update_idletasks()
+    x,y = r.winfo_pointerxy()
+    width,height = win.winfo_reqwidth(),win.winfo_reqheight()
+    import ctypes as ct
+    from ctypes import wintypes as wt
+    class Area(ct.Structure):
+        _fields_=[("size",wt.DWORD),("monitor",wt.RECT),("work",wt.RECT),("flags",wt.DWORD)]
+    user = ct.windll.user32
+    info = Area()
+    info.size = ct.sizeof(info)
+    user.MonitorFromPoint.restype = wt.HMONITOR
+    if user.GetMonitorInfoW(wt.HMONITOR(user.MonitorFromPoint(wt.POINT(x,y),2)),ct.byref(info)):
+        a=info.work
+        x=max(a.left,min(x-10,a.right-width))
+        y=max(a.top,min(y-10,a.bottom-height))
+    win.geometry("+%d+%d" % (x,y))
+    win.bind("<Escape>",dismiss)
+    def outside(e):
+        if not (0<=e.x_root-win.winfo_rootx()<width and 0<=e.y_root-win.winfo_rooty()<height):
+            dismiss()
+            return "break"
+    win.bind("<ButtonPress>",outside)
+    win.deiconify()
+    win.grab_set()
+    focus = next((i for i,pair in enumerate(colors) if pair[0]==selected),0)
+    buttons[focus].focus_force()
+    for key, delta in (("Left",-1),("Right",1),("Up",-6),("Down",6)):
+        win.bind("<"+key+">", lambda e,n=delta:buttons[(buttons.index(e.widget)+n)%len(buttons)].focus_set() if e.widget in buttons else None)
+    return win
+
+
 def attach(ui, base, kind):
     class Managed(ui):
         def __init__(self):
             super().__init__()
             self._checking = False
             menu = self.m if kind == "shortcut" else self.menu
+            if hasattr(self, "palette"):
+                for index in range(menu.index("end")+1):
+                    if menu.type(index)=="cascade" and menu.entrycget(index,"label")=="배경색":
+                        menu.delete(index)
+                        menu.insert_command(index,label="배경색…",command=lambda:self.root.after_idle(lambda:palette_window(self)))
+                        break
             pos = menu.index("end")
             menu.insert_command(pos, label="업데이트 확인", command=lambda: self.check_release(True))
             self.root.after(3500, self.periodic_release)
