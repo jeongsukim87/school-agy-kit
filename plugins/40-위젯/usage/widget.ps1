@@ -58,15 +58,15 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AI 사용량 위젯" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="244" SizeToContent="Height" Background="Transparent" AllowsTransparency="True" Topmost="True" FontFamily="Malgun Gothic" UseLayoutRounding="True">
 <Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><MenuItem Header="표시할 계정"/>
 <MenuItem Header="위젯 크기"><MenuItem Header="크게"/><MenuItem Header="작게"/><MenuItem Header="원래 크기"/></MenuItem>
-<MenuItem Header="AI 업무 분담"/><MenuItem Header="업데이트 확인"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
+<MenuItem Header="AI 업무 분담"/><MenuItem Header="업데이트 확인"/><MenuItem Header="배경색"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
 <Border CornerRadius="8" Background="#F718181B" Padding="0,5">
 <DockPanel>
 <Button Name="foldButton" DockPanel.Dock="Right" Width="20" MinHeight="26" Cursor="Hand" ToolTip="접기" Content="▶">
 <Button.Template><ControlTemplate TargetType="Button">
-<Border Name="surface" Background="Transparent" CornerRadius="5">
+<Border Name="surface" Background="Transparent" CornerRadius="8">
 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="#BFC1CC" TextElement.FontSize="11"/>
 </Border>
-<ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Background" Value="#414149"/></Trigger></ControlTemplate.Triggers>
+<ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Background" Value="#20FFFFFF"/></Trigger></ControlTemplate.Triggers>
 </ControlTemplate></Button.Template>
 </Button>
 <ScrollViewer Name="usageScroll" Margin="7,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></DockPanel></Border>
@@ -75,8 +75,33 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 $stack=$mini.FindName('accounts')
 $usageScroll=$mini.FindName('usageScroll')
 $foldButton=$mini.FindName('foldButton')
+$chip=[Windows.Markup.XamlReader]::Parse(@"
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="96" Height="28" IsHitTestVisible="False">
+<Ellipse Width="7" Height="7" Fill="#56DBB1" HorizontalAlignment="Left" Margin="10,0,0,0"/>
+<TextBlock Text="AI 사용량" Foreground="#F4F4F5" FontFamily="Malgun Gothic" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+<Path Data="M 5,0 L 1,4 L 5,8" Stroke="#BDC3CE" StrokeThickness="1.5" StrokeLineJoin="Round" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+</Grid>
+"@)
 $foldPath=Join-Path $dir 'fold.json'
 $S.folded=$false
+$themes=[ordered]@{'검정'='#202024';'남색'='#182D49';'청록'='#103C3A';'자두색'='#412540';'갈색'='#402C24'}
+$themePath=Join-Path $dir 'background.json'
+$themeMenu=$mini.ContextMenu.Items[6]
+function Set-Background($name,[switch]$loading){
+    if(!$name -or !$themes.Contains($name)){$name='검정'}
+    $mini.Content.Background=$themes[$name]
+    foreach($item in $themeMenu.Items){$item.IsChecked=$item.Header -eq $name}
+    if(!$loading){Write-State $themePath @{name=$name}}
+}
+foreach($name in $themes.Keys){
+    $choice=New-Object Windows.Controls.MenuItem
+    $choice.Header=$name
+    $choice.IsCheckable=$true
+    $choice.Add_Click({param($sender,$event) Set-Background $sender.Header})
+    [void]$themeMenu.Items.Add($choice)
+}
+try{$themeName=(Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name}catch{$themeName='검정'}
+Set-Background $themeName -loading
 $area=[Windows.SystemParameters]::WorkArea
 $mini.Content.Child.MaxHeight=[Math]::Max(80,$area.Height-42)
 $w.Content.MaxHeight=[Math]::Min(700,$area.Height-70)
@@ -120,7 +145,7 @@ function Check-Update([switch]$Manual){
 }
 if(!$installed){$updateMenu.Visibility='Collapsed'}
 $updateMenu.Add_Click({Check-Update -Manual})
-$mini.ContextMenu.Items[7].Add_Click({$mini.Close()})
+$mini.ContextMenu.Items[8].Add_Click({$mini.Close()})
 $accountMenu=$mini.ContextMenu.Items[2]
 $scaleMenu=$mini.ContextMenu.Items[3]
 $scalePath=Join-Path $dir 'scale.json'
@@ -129,7 +154,8 @@ function Set-MiniScale([double]$value,[switch]$loading){
     $mini.Content.LayoutTransform=New-Object Windows.Media.ScaleTransform $S.scale,$S.scale
     $mini.Content.Child.MaxHeight=($area.Height-42)/$S.scale
     if($S.folded){
-        $mini.Width=[Math]::Ceiling(20*$S.scale)
+        $mini.Content.LayoutTransform=[Windows.Media.Transform]::Identity
+        $mini.Width=96
         $mini.Left=$S.foldRight-$mini.Width
     }else{
         $mini.Width=[Math]::Ceiling(244*$S.scale)
@@ -162,9 +188,13 @@ function Set-Folded([bool]$value,[switch]$loading){
     $S.placed=$true
     if($value){
         $usageScroll.Visibility='Collapsed'
-        $foldButton.Content='◀';$foldButton.ToolTip='펼치기'
+        $mini.Content.Padding='0'
+        $foldButton.Width=96
+        $foldButton.Content=$chip;$foldButton.ToolTip='AI 사용량 펼치기 · 끌어서 이동'
     }else{
         $usageScroll.Visibility='Visible'
+        $mini.Content.Padding='0,5'
+        $foldButton.Width=20
         $foldButton.Content='▶';$foldButton.ToolTip='접기'
         $S.foldCenter=$null
         $mini.Left=$S.expandedLeft
@@ -182,7 +212,7 @@ function Read-Fold {
     try{
         $saved=Get-Content $foldPath -Raw -Encoding UTF8|ConvertFrom-Json
         if($saved.folded -eq $true -and $null -ne $saved.right -and $null -ne $saved.center){
-            $S.foldRight=[math]::Max($area.Left+20*$S.scale,[math]::Min($area.Right,[double]$saved.right))
+            $S.foldRight=[math]::Max($area.Left+96,[math]::Min($area.Right,[double]$saved.right))
             $S.foldCenter=[math]::Max($area.Top,[math]::Min($area.Bottom,[double]$saved.center))
             $S.expandedLeft=if($null -ne $saved.left){[double]$saved.left}else{$mini.Left}
             $S.expandedTop=if($null -ne $saved.top){[Math]::Max($area.Top,[double]$saved.top)}else{$mini.Top}
@@ -190,6 +220,38 @@ function Read-Fold {
         }
     }catch{if($TestUI){throw}}
 }
+# 접힌 버튼을 끌면 펼친 창의 기준점도 같은 거리만큼 옮긴다.
+function Save-FoldMove {
+    $S.foldRight=$mini.Left+$mini.Width
+    $S.foldCenter=$mini.Top+$mini.ActualHeight/2
+    $S.expandedLeft+=$mini.Left-$S.dragX
+    $S.expandedTop=[math]::Max($area.Top,$S.expandedTop+$mini.Top-$S.dragY)
+    Write-State $foldPath @{folded=$true;right=$S.foldRight;center=$S.foldCenter;left=$S.expandedLeft;top=$S.expandedTop}
+}
+$foldButton.Add_PreviewMouseLeftButtonDown({param($sender,$e)
+    if(!$S.folded){return}
+    $S.dragOrigin=$e.GetPosition($mini)
+    $S.dragX=$mini.Left;$S.dragY=$mini.Top
+    $S.moved=$false
+})
+$foldButton.Add_PreviewMouseMove({param($sender,$e)
+    if(!$S.folded -or !$S.dragOrigin -or $e.LeftButton -ne 'Pressed'){return}
+    $point=$e.GetPosition($mini)
+    $dx=$point.X-$S.dragOrigin.X;$dy=$point.Y-$S.dragOrigin.Y
+    if(!$S.moved -and [math]::Max([math]::Abs($dx),[math]::Abs($dy)) -lt 5){return}
+    $S.moved=$true
+    $mini.Left=[math]::Max($area.Left,[math]::Min($area.Right-$mini.Width,$mini.Left+$dx))
+    $mini.Top=[math]::Max($area.Top,[math]::Min($area.Bottom-$mini.ActualHeight,$mini.Top+$dy))
+})
+$foldButton.Add_PreviewMouseLeftButtonUp({param($sender,$e)
+    $S.dragOrigin=$null
+    if($S.moved){
+        $e.Handled=$true
+        $sender.ReleaseMouseCapture()
+        $S.moved=$false
+        Save-FoldMove
+    }
+})
 $foldButton.Add_Click({Set-Folded (!$S.folded)})
 Read-MiniScale
 if(Test-Path $foldPath){Read-Fold}
@@ -556,9 +618,15 @@ if ($TestUI){
         $mini.UpdateLayout()
     }
     Test-FoldClick
-    if(!$S.folded -or $usageScroll.IsVisible -or $mini.Width -gt 24 -or $mini.ActualHeight -gt 42){throw "fold $($mini.ActualHeight)"}
+    if(!$S.folded -or $usageScroll.IsVisible -or [math]::Abs($mini.Width-96) -gt 1 -or [math]::Abs($mini.ActualHeight-28) -gt 1){throw "fold $($mini.ActualHeight)"}
     Draw-Mini
     if($stack.Children.Count -ne 6 -or [math]::Abs($mini.Left+$mini.Width-$edge) -gt 1){throw 'folded refresh'}
+    foreach($option in $themeMenu.Items){
+        Test-Click $option
+        if(!$option.IsChecked -or $mini.Content.Background.Color.ToString() -ne ('#FF'+$themes[$option.Header].Substring(1))){throw 'background'}
+    }
+    if((Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name -ne '갈색'){throw 'saved color'}
+    Set-Background '검정'
     $realProvider=$provider
     $provider=Join-Path $dir 'fake-provider.ps1'
     Set-Content $provider -Value '''{"Rows":[{"Name":"5시간","Pct":42,"Reset":null}]}''' -Encoding UTF8
@@ -577,7 +645,7 @@ if ($TestUI){
     Draw-Mini
     $S.folded=$false
     Read-Fold
-    if(!$S.folded -or $foldButton.Content -ne '◀'){throw 'restore fold'}
+    if(!$S.folded -or $foldButton.Content -ne $chip){throw 'restore fold'}
     Test-FoldClick
     if(!$usageScroll.IsVisible -or $mini.Width -ne 244 -or $mini.ActualHeight -ne $initialHeight){throw 'unfold'}
     if([math]::Abs($mini.Top-$initialTop) -gt 2){throw "fold position $initialTop $($mini.Top)"}
@@ -596,7 +664,7 @@ if ($TestUI){
     $mini.ContextMenu.IsOpen=$true
     $mini.UpdateLayout()
     if($accountMenu.Items.Count -ne 6){throw 'menu open'}
-    if($updateMenu.Header -ne '업데이트 확인' -or $mini.ContextMenu.Items[7].Header -ne '끄기'){throw 'update menu'}
+    if($updateMenu.Header -ne '업데이트 확인' -or $mini.ContextMenu.Items[8].Header -ne '끄기'){throw 'update menu'}
     Test-Click $updateMenu
     if($S.updater){throw 'test isolation'}
     $mini.ContextMenu.IsOpen=$false

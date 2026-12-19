@@ -122,15 +122,26 @@ function Install-WidgetFold {
         -not $code.Contains('self.network.request(site, cmd, text)')) { return $false }
 
     $apply = @('-C', $Folder, 'apply', '--ignore-space-change', '--whitespace=nowarn')
-    if ($code.Contains('def toggle_fold(') -or $code.Contains('def set_folded(') -or $code.Contains('shortcut_folded')) {
-        # 이미 적용된 패치만 인정하고, 다른 구현이나 일부만 적용된 파일은 건드리지 않는다.
-        $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $patch))
+    $labelPatch = Join-Path $Assets 'fold-label.patch'
+    if (-not (Test-Path -LiteralPath $labelPatch -PathType Leaf)) { return $false }
+    if ($code.Contains('def build_chip(')) {
+        $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $labelPatch))
         return ($reverse.ExitCode -eq 0)
     }
-    $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $patch))
+    if ($code.Contains('def toggle_fold(') -or $code.Contains('def set_folded(') -or $code.Contains('shortcut_folded')) {
+        # 기존 접기 패치가 정확히 일치하는 설치만 업그레이드한다.
+        $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $patch))
+        if ($reverse.ExitCode -ne 0) { return $false }
+    } else {
+        $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $patch))
+        if ($check.ExitCode -ne 0) { return $false }
+        $update = Invoke-InstallCommand $GitPath ($apply + @('--', $patch))
+        if ($update.ExitCode -ne 0) { return $false }
+    }
+    $check = Invoke-InstallCommand $GitPath ($apply + @('--check', '--', $labelPatch))
     if ($check.ExitCode -ne 0) { return $false }
-    $update = Invoke-InstallCommand $GitPath ($apply + @('--', $patch))
-    return ($update.ExitCode -eq 0 -and [IO.File]::ReadAllText($entry).Contains('def toggle_fold('))
+    $update = Invoke-InstallCommand $GitPath ($apply + @('--', $labelPatch))
+    return ($update.ExitCode -eq 0 -and [IO.File]::ReadAllText($entry).Contains('def build_chip('))
 }
 
 function Read-InstalledPlugins {
