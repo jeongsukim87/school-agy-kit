@@ -64,6 +64,26 @@ def is_shortcut(pid):
             return False
 
 
+def matches_entry(pid,paths):
+    """Only close a window belonging to the installed script in this session."""
+    try:
+        import psutil
+        args = psutil.Process(pid).cmdline()[1:]
+        return any(Path(arg) in paths for arg in args)
+    except Exception:
+        import re
+        try:
+            command = f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine"
+            proc = subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Command",
+                                   "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"+command],
+                                  stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=4,
+                                  creationflags=0x08000000)
+            line = proc.stdout.decode("utf8").replace("/","\\")
+            return any(re.search(r'(?:^|[\s"])'+re.escape(str(p))+r'(?=["\s]|$)',line,re.I) for p in paths)
+        except (OSError,ValueError,subprocess.TimeoutExpired):
+            return False
+
+
 def widget_windows(verified, folded_only=True):
     found = {}
     @ENUM
@@ -122,7 +142,8 @@ class Dock:
         self.menu = tk.Menu(r, tearoff=False, font=("맑은 고딕",10))
         self.launch_menu = tk.Menu(self.menu, tearoff=0, font=("맑은 고딕",10),
                                    postcommand=self.fill_launch_menu)
-        self.menu.add_cascade(label="위젯 켜기",menu=self.launch_menu)
+        self.pending = {}
+        self.menu.add_cascade(label="위젯 관리",menu=self.launch_menu)
         self.menu.add_separator()
         self.menu.add_command(label="정렬", command=self.arrange)
         self.order = ORDER
@@ -169,27 +190,85 @@ class Dock:
     def running_widgets(self):
         return set(widget_windows(self.verified, folded_only=False))
 
+    def paths(self):
+        folder = Path((CONF.parent/"root.txt").read_text(encoding="utf-8-sig").strip())/"widget"
+        return {"lesson": [folder/"시간표위젯.pyw"],
+                "shortcut": [folder/"바로가기위젯.pyw"],
+                "calendar": [folder/"달력위젯.pyw",folder/"kit_calendar.pyw"],
+                "usage": [CONF.parent.parent/"school-usage-widget"/"usage"/"widget.ps1"]}
+
     def fill_launch_menu(self):
         menu = self.launch_menu
         menu.delete(0,"end")
         active = self.running_widgets()
         names = {"lesson":"다음 수업","usage":"AI 사용량","shortcut":"바로가기","calendar":"캘린더"}
         try:
-            folder = Path(CONF.parent.joinpath("root.txt").read_text(encoding="utf-8-sig").strip())/"widget"
-            installed = {"lesson": (folder/"시간표위젯.pyw").is_file(),
-                         "shortcut": (folder/"바로가기위젯.pyw").is_file(),
-                         "calendar": any((folder/n).is_file() for n in ("달력위젯.pyw","kit_calendar.pyw")),
-                         "usage": (CONF.parent.parent/"school-usage-widget"/"usage"/"widget.ps1").is_file()}
+            installed = {k:any(path.is_file() for path in paths) for k,paths in self.paths().items()}
         except (ValueError,OSError):
-            installed = dict.fromkeys(ORDER,True)
-        available = {k for k in self.order if k not in active and installed[k]}
-        menu.add_command(label="꺼진 위젯 모두 켜기",state="normal" if available else "disabled",
-                         command=lambda:self.launch("widgets"))
-        menu.add_separator()
+            installed = dict.fromkeys(ORDER,False)
+        available = {k for k in self.order if k not in active and installed[k] and k not in self.pending}
+        self.checks = {}
         for key in self.order:
-            suffix = "  ·  실행 중" if key in active else "" if installed[key] else "  ·  미설치"
-            menu.add_command(label=names[key]+suffix,state="normal" if key in available else "disabled",
-                             command=lambda k=key:self.launch(k))
+            checked = tk.BooleanVar(self.root,value=key in active)
+            self.checks[key] = checked
+            busy = key in self.pending
+            suffix = ("  ·  켜는 중" if self.pending.get(key) else "  ·  끄는 중") if busy else ""
+            if not installed[key] and key not in active:
+                suffix = "  ·  미설치"
+            menu.add_checkbutton(label=names[key]+suffix,variable=checked,
+                state="normal" if not busy and (key in active or key in available) else "disabled",
+                command=lambda k=key,v=checked:self.toggle_widget(k,v.get()))
+        menu.add_separator()
+        menu.add_command(label="꺼진 위젯 모두 켜기",state="normal" if available else "disabled",
+                         command=lambda:self.start_widgets("widgets",available))
+
+    def start_widgets(self, key, selected):
+        if self.launch(key):
+            for item in selected:
+                self.watch(item,True)
+
+    def watch(self,key,wanted,remaining=40):
+        from tkinter import messagebox
+        self.pending[key] = wanted
+        if (key in self.running_widgets()) == wanted:
+            self.pending.pop(key,None)
+        elif remaining:
+            self.root.after(250,lambda:self.watch(key,wanted,remaining-1))
+        else:
+            self.pending.pop(key,None)
+            if not wanted:
+                messagebox.showwarning("위젯 관리","위젯이 아직 열려 있습니다. 진행 중인 작업이나 설정 창을 확인해 주세요.",parent=self.root)
+
+    def toggle_widget(self,key,wanted):
+        from tkinter import messagebox
+        if key in self.pending:
+            return
+        windows = widget_windows(self.verified,folded_only=False)
+        if wanted:
+            if key not in windows:
+                self.start_widgets(key,{key})
+            return
+        if key not in windows:
+            return
+        try:
+            paths = self.paths()[key]
+            if key=="shortcut" and paths[0].with_name("widget_connection.py").is_file():
+                if not messagebox.askyesno("바로가기 끄기","위젯이 연결한 업무망도 끊길 수 있습니다. 바로가기 위젯을 끌까요?",parent=self.root):
+                    return
+            h = windows[key][0]
+            pid = W.DWORD()
+            u.GetWindowThreadProcessId(W.HWND(h), C.byref(pid))
+            if not pid.value or not matches_entry(pid.value,paths):
+                raise OSError
+            # Recheck after the process lookup in case the window was already replaced.
+            current = W.DWORD()
+            u.GetWindowThreadProcessId(W.HWND(h), C.byref(current))
+            if current.value != pid.value or not u.PostMessageW(W.HWND(h),0x0010,0,0):
+                raise OSError
+        except (OSError,ValueError):
+            messagebox.showwarning("위젯 관리","해당 위젯의 실행 경로를 확인하지 못해 종료하지 않았습니다.",parent=self.root)
+            return
+        self.watch(key,False)
 
     def launch(self, key):
         from tkinter import messagebox
@@ -201,8 +280,9 @@ class Dock:
             subprocess.Popen([str(shell),"-NoProfile","-NonInteractive","-WindowStyle","Hidden",
                               "-ExecutionPolicy","Bypass","-File",str(script),"-Only",key],
                              cwd=script.parent,creationflags=0x08000000)
+            return True
         except OSError:
-            messagebox.showerror("위젯 켜기","실행 도구를 찾을 수 없습니다. 정렬판을 다시 설치해 주세요.",parent=self.root)
+            messagebox.showerror("위젯 관리","실행 도구를 찾을 수 없습니다. 정렬판을 다시 설치해 주세요.",parent=self.root)
 
     def popup(self,e):
         try:
