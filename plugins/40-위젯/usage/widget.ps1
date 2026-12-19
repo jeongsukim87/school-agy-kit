@@ -207,6 +207,11 @@ foreach($key in $iconFiles.Keys){
         if($TestUI){throw}
     }
 }
+function Format-MiniReset([datetimeoffset]$dt,[datetimeoffset]$now){
+    if($dt -le $now){return '초기화'}
+    if($dt.Date -le $now.Date.AddDays(1)){return $dt.ToString('HH\:mm')}
+    return $dt.ToString('MM\/dd')
+}
 function Draw-Mini {
     $stack.Children.Clear()
     $now=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9))
@@ -259,7 +264,7 @@ function Draw-Mini {
             $reset=''
             if($line.Reset){
                 $dt=([DateTimeOffset]$line.Reset).ToOffset($now.Offset)
-                $reset=if($dt -le $now){'초기화'}else{$dt.ToString('HH:mm')}
+                $reset=Format-MiniReset $dt $now
                 $row.ToolTip+=[Environment]::NewLine+"$($line.Name) 초기화  "+$dt.ToString('yyyy-MM-dd HH:mm')
             }
             Mini-Text $band $reset 38 '#B7BBC5'
@@ -458,7 +463,13 @@ if ($TestUI){
     }
     $sampleRow=$stack.Children[0]
     $bands=$sampleRow.Children[1].Children
-    if($bands[0].Children[3].Text -ne '00:07' -or $bands[1].Children[3].Text -ne '18:07'){throw '24 hour reset'}
+    if($bands[0].Children[3].Text -ne '00:07' -or $bands[1].Children[3].Text -ne $tomorrow.AddDays(3).ToString('MM\/dd')){throw 'compact reset'}
+    $midnight=[datetimeoffset]'2027-01-01T00:00:00+09:00'
+    $weekly=$midnight.AddDays(1).AddHours(20).AddMinutes(56)
+    if((Format-MiniReset $weekly $midnight.AddSeconds(-1)) -ne '01/02'){throw 'day after tomorrow'}
+    if((Format-MiniReset $weekly $midnight) -ne '20:56'){throw 'tomorrow'}
+    if((Format-MiniReset $weekly $midnight.AddDays(1)) -ne '20:56'){throw 'today'}
+    if((Format-MiniReset $weekly $weekly) -ne '초기화'){throw 'elapsed'}
     foreach($line in $S.data[$first].Rows){
         if(!$sampleRow.ToolTip.Contains($line.Reset.ToString('yyyy-MM-dd HH:mm'))){throw 'reset tooltip'}
     }
