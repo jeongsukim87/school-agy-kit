@@ -1,6 +1,6 @@
 ﻿param([switch]$TestUI,[ValidatePattern('^[a-f0-9]{32}\z')][string]$ReadyId)
 $ErrorActionPreference='Stop'
-Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationFramework,System.Windows.Forms
 $dir=Join-Path $env:LOCALAPPDATA SchoolAIUsage
 if ($TestUI) {$dir=Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))}
 [void][IO.Directory]::CreateDirectory($dir)
@@ -61,7 +61,12 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 <MenuItem Header="AI 업무 분담"/><MenuItem Header="업데이트 확인"/><MenuItem Header="배경색"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
 <Border CornerRadius="8" Background="#F718181B" Padding="0,5">
 <DockPanel>
-<Button Name="foldButton" DockPanel.Dock="Right" Width="20" MinHeight="26" Cursor="Hand" ToolTip="접기" Content="▶">
+<Border Name="grip" DockPanel.Dock="Top" Height="10" Background="Transparent" Cursor="SizeAll" ToolTip="어디든 잡고 끌어서 이동">
+<Border Name="gripLine" Width="38" Height="4" CornerRadius="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+<Border.Style><Style TargetType="Border"><Setter Property="Opacity" Value="0.60"/><Style.Triggers><DataTrigger Binding="{Binding IsMouseOver, ElementName=grip}" Value="True"><Setter Property="Opacity" Value="1"/></DataTrigger></Style.Triggers></Style></Border.Style>
+</Border>
+</Border>
+<Button Name="foldButton" DockPanel.Dock="Right" Width="20" MinHeight="26" Cursor="Hand" ToolTip="클릭하면 접기 · 끌어서 이동" Content="▶">
 <Button.Template><ControlTemplate TargetType="Button">
 <Border Name="surface" Background="Transparent" CornerRadius="8">
 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="11"/>
@@ -72,6 +77,8 @@ $mini=[Windows.Markup.XamlReader]::Parse(@"
 <ScrollViewer Name="usageScroll" Margin="7,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="accounts"/></ScrollViewer></DockPanel></Border>
 </Window>
 "@)
+$grip=$mini.FindName('grip')
+$gripLine=$mini.FindName('gripLine')
 $stack=$mini.FindName('accounts')
 $usageScroll=$mini.FindName('usageScroll')
 $foldButton=$mini.FindName('foldButton')
@@ -99,6 +106,7 @@ function Set-Background($name,[switch]$loading){
         $S.track='#575766';$S.good='#52DF91';$S.bad='#FF8585';$S.dim='#B7BBC5'
     }
     $foldButton.Foreground=$S.hint
+    $gripLine.Background=$S.hint
     $chip.Children[0].Fill=$S.good
     $chip.Children[1].Foreground=$S.ink
     $chip.Children[2].Stroke=$S.hint
@@ -136,12 +144,6 @@ $mini.Add_SizeChanged({
         if(!$S.folded){$S.foldCenter=$null}
     }elseif(!$S.placed){$mini.Top=$area.Bottom-$mini.ActualHeight-14}
     elseif($mini.Top+$mini.ActualHeight -gt $area.Bottom){$mini.Top=$area.Bottom-$mini.ActualHeight-8}
-})
-$mini.Add_MouseLeftButtonDown({param($sender,$event)
-    if ($S.folded -or $foldButton.IsMouseOver -or $event.LeftButton -ne 'Pressed' -or $event.Handled) {return}
-    $mini.DragMove()
-    $S.placed=$true
-    @{x=$mini.Left;y=$mini.Top}|ConvertTo-Json|Set-Content $position -Encoding UTF8
 })
 $mini.ContextMenu.Items[0].Add_Click({Invoke-Choice refresh})
 $mini.ContextMenu.Items[1].Add_Click({Invoke-Choice setup})
@@ -203,15 +205,17 @@ function Set-Folded([bool]$value,[switch]$loading){
     $S.folded=$value
     $S.placed=$true
     if($value){
+        $grip.Visibility='Collapsed'
         $usageScroll.Visibility='Collapsed'
         $mini.Content.Padding='0'
         $foldButton.Width=96
         $foldButton.Content=$chip;$foldButton.ToolTip='AI 사용량 펼치기 · 끌어서 이동'
     }else{
+        $grip.Visibility='Visible'
         $usageScroll.Visibility='Visible'
         $mini.Content.Padding='0,5'
         $foldButton.Width=20
-        $foldButton.Content='▶';$foldButton.ToolTip='접기'
+        $foldButton.Content='▶';$foldButton.ToolTip='클릭하면 접기 · 끌어서 이동'
         $S.foldCenter=$null
         $mini.Left=$S.expandedLeft
         $mini.Top=$S.expandedTop
@@ -244,30 +248,56 @@ function Save-FoldMove {
     $S.expandedTop=[math]::Max($area.Top,$S.expandedTop+$mini.Top-$S.dragY)
     Write-State $foldPath @{folded=$true;right=$S.foldRight;center=$S.foldCenter;left=$S.expandedLeft;top=$S.expandedTop}
 }
-$foldButton.Add_PreviewMouseLeftButtonDown({param($sender,$e)
-    if(!$S.folded){return}
-    $S.dragOrigin=$e.GetPosition($mini)
+function Move-WidgetPointer($screenPoint){
+    $dx=($screenPoint.X-$S.dragOrigin.X)*$S.dragScale.M11
+    $dy=($screenPoint.Y-$S.dragOrigin.Y)*$S.dragScale.M22
+    if(!$S.moved -and [math]::Max([math]::Abs($dx),[math]::Abs($dy)) -lt 4){return}
+    $S.moved=$true
+    $S.placed=$true
+    $x=[math]::Round(($S.dragX+$dx)/$S.dragScale.M11)*$S.dragScale.M11
+    $y=[math]::Round(($S.dragY+$dy)/$S.dragScale.M22)*$S.dragScale.M22
+    $mini.Left=[math]::Max($area.Left,[math]::Min($area.Right-$mini.ActualWidth,$x))
+    $mini.Top=[math]::Max($area.Top,[math]::Min($area.Bottom-$mini.ActualHeight,$y))
+}
+function End-WidgetMove([bool]$released){
+    if(!$S.dragOrigin){return}
+    $S.dragOrigin=$null
+    if($mini.IsMouseCaptured){$mini.ReleaseMouseCapture()}
+    if($S.moved){
+        if($S.folded){Save-FoldMove}
+        else{Write-State $position @{x=$mini.Left;y=$mini.Top}}
+    }elseif($released -and $S.foldClick){
+        Set-Folded (!$S.folded)
+    }
+}
+$mini.Add_PreviewMouseLeftButtonDown({param($sender,$e)
+    if($e.LeftButton -ne 'Pressed'){return}
+    # 스크롤 막대는 원래 동작을 유지한다.
+    $node=$e.OriginalSource
+    while($node -is [Windows.Media.Visual] -and $node -ne $mini){
+        if($node -is [Windows.Controls.Primitives.ScrollBar]){return}
+        $node=[Windows.Media.VisualTreeHelper]::GetParent($node)
+    }
+    $S.foldClick=$S.folded -or $foldButton.IsMouseOver
+    if(!$mini.CaptureMouse()){return}
+    $e.Handled=$true
+    $S.dragOrigin=[Windows.Forms.Cursor]::Position
+    $S.dragScale=[Windows.PresentationSource]::FromVisual($mini).CompositionTarget.TransformFromDevice
     $S.dragX=$mini.Left;$S.dragY=$mini.Top
     $S.moved=$false
 })
-$foldButton.Add_PreviewMouseMove({param($sender,$e)
-    if(!$S.folded -or !$S.dragOrigin -or $e.LeftButton -ne 'Pressed'){return}
-    $point=$e.GetPosition($mini)
-    $dx=$point.X-$S.dragOrigin.X;$dy=$point.Y-$S.dragOrigin.Y
-    if(!$S.moved -and [math]::Max([math]::Abs($dx),[math]::Abs($dy)) -lt 5){return}
-    $S.moved=$true
-    $mini.Left=[math]::Max($area.Left,[math]::Min($area.Right-$mini.Width,$mini.Left+$dx))
-    $mini.Top=[math]::Max($area.Top,[math]::Min($area.Bottom-$mini.ActualHeight,$mini.Top+$dy))
+$mini.Add_PreviewMouseMove({param($sender,$e)
+    if(!$S.dragOrigin){return}
+    if($e.LeftButton -ne 'Pressed'){End-WidgetMove $false;return}
+    Move-WidgetPointer ([Windows.Forms.Cursor]::Position)
 })
-$foldButton.Add_PreviewMouseLeftButtonUp({param($sender,$e)
-    $S.dragOrigin=$null
-    if($S.moved){
-        $e.Handled=$true
-        $sender.ReleaseMouseCapture()
-        $S.moved=$false
-        Save-FoldMove
-    }
+$mini.Add_PreviewMouseLeftButtonUp({param($sender,$e)
+    if(!$S.dragOrigin){return}
+    $e.Handled=$true
+    Move-WidgetPointer ([Windows.Forms.Cursor]::Position)
+    End-WidgetMove $true
 })
+$mini.Add_LostMouseCapture({if(!$mini.IsMouseCaptured){End-WidgetMove $false}})
 $foldButton.Add_Click({Set-Folded (!$S.folded)})
 Read-MiniScale
 if(Test-Path $foldPath){Read-Fold}
@@ -631,6 +661,18 @@ if ($TestUI){
     try{$png.Save($output)}finally{$output.Dispose()}
     if(!$mini.IsVisible -or $w.IsVisible -or $stack.Children.Count -ne 6){throw 'compact'}
     function Test-Click($item){$item.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))}
+    if(!$grip.IsVisible){throw 'grip'}
+    $S.dragOrigin=New-Object Windows.Point 200,200
+    $S.dragScale=[Windows.PresentationSource]::FromVisual($mini).CompositionTarget.TransformFromDevice
+    $S.dragX=$mini.Left;$S.dragY=$mini.Top;$S.moved=$false
+    Move-WidgetPointer (New-Object Windows.Point 202,201)
+    if($S.moved){throw 'click tolerance'}
+    Move-WidgetPointer (New-Object Windows.Point 170,170)
+    $draggedLeft=$mini.Left
+    Move-WidgetPointer (New-Object Windows.Point 170,170)
+    if(!$S.moved -or [math]::Abs($mini.Left-$draggedLeft) -gt 0.1){throw "drag drift $draggedLeft $($mini.Left) $($S.moved)"}
+    $mini.Left=$S.dragX;$mini.Top=$S.dragY
+    $S.dragOrigin=$null;$S.moved=$false
     $edge=$mini.Left+$mini.Width
     $initialHeight=$mini.ActualHeight
     $initialTop=$mini.Top
@@ -639,7 +681,7 @@ if ($TestUI){
         $mini.UpdateLayout()
     }
     Test-FoldClick
-    if(!$S.folded -or $usageScroll.IsVisible -or [math]::Abs($mini.Width-96) -gt 1 -or [math]::Abs($mini.ActualHeight-28) -gt 1){throw "fold $($mini.ActualHeight)"}
+    if($grip.IsVisible -or !$S.folded -or $usageScroll.IsVisible -or [math]::Abs($mini.Width-96) -gt 1 -or [math]::Abs($mini.ActualHeight-28) -gt 1){throw "fold $($mini.ActualHeight)"}
     Draw-Mini
     if($stack.Children.Count -ne 6 -or [math]::Abs($mini.Left+$mini.Width-$edge) -gt 1){throw 'folded refresh'}
     foreach($option in $themeMenu.Items){
