@@ -126,27 +126,31 @@ function Install-WidgetFold {
     $palettePatch = Join-Path $Assets 'palette.patch'
     $dragPatch = Join-Path $Assets 'drag.patch'
     $smoothPatch = Join-Path $Assets 'smooth.patch'
-    foreach ($asset in @($labelPatch, $palettePatch, $dragPatch, $smoothPatch)) {
+    $sizePatch = Join-Path $Assets 'size.patch'
+    foreach ($asset in @($labelPatch, $palettePatch, $dragPatch, $smoothPatch, $sizePatch)) {
         if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { return $false }
     }
     # 기존 설치는 마지막으로 적용된 패치를 확인한 후 이어서 설치한다.
-    $pending = @($patch, $labelPatch, $palettePatch, $dragPatch, $smoothPatch)
+    $pending = @($patch, $labelPatch, $palettePatch, $dragPatch, $smoothPatch, $sizePatch)
     $previous = $null
-    if ($code.Contains('def chip_region(')) {
-        $previous = $smoothPatch
+    if ($code.Contains('def size_dialog(')) {
+        $previous = $sizePatch
         $pending = @()
+    } elseif ($code.Contains('def chip_region(')) {
+        $previous = $smoothPatch
+        $pending = @($sizePatch)
     } elseif ($code.Contains('def bind_move(')) {
         $previous = $dragPatch
-        $pending = @($smoothPatch)
+        $pending = @($smoothPatch, $sizePatch)
     } elseif ($code.Contains('self.swatches =')) {
         $previous = $palettePatch
-        $pending = @($dragPatch, $smoothPatch)
+        $pending = @($dragPatch, $smoothPatch, $sizePatch)
     } elseif ($code.Contains('def build_chip(')) {
         $previous = $labelPatch
-        $pending = @($palettePatch, $dragPatch, $smoothPatch)
+        $pending = @($palettePatch, $dragPatch, $smoothPatch, $sizePatch)
     } elseif ($code.Contains('def toggle_fold(') -or $code.Contains('def set_folded(') -or $code.Contains('shortcut_folded')) {
         $previous = $patch
-        $pending = @($labelPatch, $palettePatch, $dragPatch, $smoothPatch)
+        $pending = @($labelPatch, $palettePatch, $dragPatch, $smoothPatch, $sizePatch)
     }
     if ($previous) {
         $reverse = Invoke-InstallCommand $GitPath ($apply + @('--reverse', '--check', '--', $previous))
@@ -158,7 +162,7 @@ function Install-WidgetFold {
         $update = Invoke-InstallCommand $GitPath ($apply + @('--', $next))
         if ($update.ExitCode -ne 0) { return $false }
     }
-    return [IO.File]::ReadAllText($entry).Contains('def chip_region(')
+    return [IO.File]::ReadAllText($entry).Contains('def size_dialog(')
 }
 
 function Read-InstalledPlugins {

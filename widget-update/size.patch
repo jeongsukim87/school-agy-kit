@@ -1,0 +1,125 @@
+--- a/widget/바로가기위젯.pyw
++++ b/widget/바로가기위젯.pyw
+@@ -368,17 +368,95 @@
+     def light_color(self, color):
+         return "#" + "".join("%02x" % (100 + round(v * 155 / 65535)) for v in self.root.winfo_rgb(color))
+ 
++    def resize_part(self, part):
++        from tkinter import font
++        if part.winfo_class() not in ("Frame", "Label", "Menubutton"):
++            return
++        if not hasattr(part, "_base_padding"):
++            part._base_padding = {k: part.winfo_pixels(part.cget(k)) for k in ("padx", "pady")}
++            if part.winfo_class() != "Frame":
++                face = font.Font(root=self.root, font=part.cget("font")).actual()
++                pt = face["size"]
++                pixels = pt * self.unit * 96 / 72 if pt > 0 else -pt
++                if part is self.arrow:
++                    pixels = 11 * self.unit
++                part._base_font = (face["family"], pixels, face["weight"])
++        ratio = self.bar_percent / 100
++        part.configure(**{k: round(v * ratio * self.unit) for k, v in part._base_padding.items()})
++        if hasattr(part, "_base_font"):
++            family, pixels, weight = part._base_font
++            part.configure(font=(family, -max(1, round(pixels * ratio)), weight))
++        for child in part.winfo_children():
++            self.resize_part(child)
++
++    def set_bar_percent(self, percent):
++        self.bar_percent = percent if type(percent) is int and 70 <= percent <= 200 else 100
++        self.resize_part(self.bar)
++        self.m.entryconfigure(0, label=f"위젯 크기  {self.bar_percent}%…")
++        if not self.folded and self.root.winfo_ismapped():
++            self.keep_visible()
++
++    def size_dialog(self):
++        from tkinter import ttk
++        original = self.bar_percent
++        dialog = tk.Toplevel(self.root)
++        dialog.title("바로가기 · 위젯 크기")
++        dialog.attributes("-topmost", True)
++        dialog.resizable(False, False)
++        panel = ttk.Frame(dialog, padding=18)
++        panel.pack()
++        ttk.Label(panel, text="펼친 위젯 크기", font=("Malgun Gothic", 11, "bold")).pack(anchor="w")
++        row = ttk.Frame(panel)
++        row.pack(fill="x", pady=10)
++        text = tk.StringVar(dialog, str(original))
++        slider = ttk.Scale(row, from_=70, to=200, length=round(220*self.unit), value=original)
++        slider.pack(side="left")
++        entry = ttk.Entry(row, width=5, justify="center", textvariable=text)
++        entry.pack(side="left", padx=6)
++        ttk.Label(row, text="%").pack(side="left")
++        hint = ttk.Label(panel, text="70~200% · 1% 단위")
++        hint.pack(anchor="w")
++        buttons = ttk.Frame(panel)
++        buttons.pack(fill="x", pady=(14, 0))
++
++        def close(commit=False):
++            if commit:
++                if save.instate(["disabled"]):
++                    return
++                save_state(shortcut_percent=self.bar_percent)
++            else:
++                self.set_bar_percent(original)
++            dialog.destroy()
++
++        def preview(*args):
++            raw = text.get()
++            valid = len(raw) in (2, 3) and raw.isascii() and raw.isdigit() and not raw.startswith("0") and 70 <= int(raw) <= 200
++            save.configure(state="normal" if valid else "disabled")
++            hint.configure(foreground="#505866" if valid else "#B91C1C")
++            if valid:
++                value = int(raw)
++                if round(slider.get()) != value:
++                    slider.set(value)
++                self.set_bar_percent(value)
++
++        ttk.Button(buttons, text="원래 크기", command=lambda: text.set("100")).pack(side="left")
++        save = ttk.Button(buttons, text="저장", command=lambda: close(True))
++        save.pack(side="right")
++        ttk.Button(buttons, text="취소", command=close).pack(side="right", padx=6)
++        slider.configure(command=lambda value: text.set(str(round(float(value)))) if text.get() != str(round(float(value))) else None)
++        text.trace_add("write", preview)
++        dialog.protocol("WM_DELETE_WINDOW", close)
++        dialog.bind("<Escape>", lambda e: close())
++        dialog.bind("<Return>", lambda e: close(True))
++        dialog.update_idletasks()
++        dialog.geometry("+%d+%d" % ((dialog.winfo_screenwidth()-dialog.winfo_width())//2,
++                                     (dialog.winfo_screenheight()-dialog.winfo_height())//2))
++        dialog.grab_set()
++        entry.focus_force()
++        entry.selection_range(0, "end")
++
+     def build_chip(self, bar, st):
+         self.bar = bar
+-        # Tk 글꼴은 DPI를 따르지만 픽셀로 지정한 패딩은 자동 변환되지 않는다.
+-        def scale_padding(w):
+-            if w.winfo_class() not in ("Frame", "Label"):
+-                return
+-            for key in ("padx", "pady"):
+-                w.configure(**{key: round(w.winfo_pixels(w.cget(key)) * self.unit)})
+-            for child in w.winfo_children():
+-                scale_padding(child)
+-        scale_padding(bar)
+         self.palette = {
+             "검정": "#202024", "남색": "#182D49", "청록": "#103C3A",
+             "자두색": "#412540", "갈색": "#402C24", "로즈": "#762D50",
+@@ -397,6 +475,8 @@
+             self.swatches.append(swatch)
+             colors.add_radiobutton(image=swatch, variable=self.theme, value=label, command=self.change_background)
+         self.m.insert_cascade(0, label="배경색", menu=colors)
++        self.m.insert_command(0, label="위젯 크기", command=self.size_dialog)
++        self.set_bar_percent(st.get("shortcut_percent", 100))
+         self.chip_layer = False
+         self.chip_drag = None
+         self.chip_saved = st.get("shortcut_chip")
+@@ -1104,6 +1184,8 @@
+             lb.bind("<Leave>", lambda e, w=lb: w.configure(bg=self.bar_bg))
+             lb._original_color = KW_NONE
+             self.kw_labels[kw] = lb
++            if hasattr(self, "bar_percent"):
++                self.resize_part(lb)
+         self.kw_paint()
+ 
+     def kw_new(self, kw):

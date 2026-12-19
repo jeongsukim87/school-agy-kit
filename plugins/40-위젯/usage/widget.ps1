@@ -57,7 +57,7 @@ function Save-List {
 $mini=[Windows.Markup.XamlReader]::Parse(@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AI 사용량 위젯" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="244" SizeToContent="Height" Background="Transparent" AllowsTransparency="True" Topmost="True" FontFamily="Malgun Gothic" UseLayoutRounding="True">
 <Window.ContextMenu><ContextMenu><MenuItem Header="지금 새로고침"/><MenuItem Header="계정 관리…"/><MenuItem Header="표시할 계정"/>
-<MenuItem Header="위젯 크기"><MenuItem Header="크게"/><MenuItem Header="작게"/><MenuItem Header="원래 크기"/></MenuItem>
+<MenuItem Header="위젯 크기"/>
 <MenuItem Header="AI 업무 분담"/><MenuItem Header="업데이트 확인"/><MenuItem Header="배경색"/><Separator/><MenuItem Header="끄기"/></ContextMenu></Window.ContextMenu>
 <Border CornerRadius="8" Background="#F718181B" Padding="0,5">
 <DockPanel>
@@ -168,7 +168,7 @@ $accountMenu=$mini.ContextMenu.Items[2]
 $scaleMenu=$mini.ContextMenu.Items[3]
 $scalePath=Join-Path $dir 'scale.json'
 function Set-MiniScale([double]$value,[switch]$loading){
-    $S.scale=[Math]::Round([Math]::Max(0.7,[Math]::Min(2.0,$value)),1)
+    $S.scale=[Math]::Round([Math]::Max(0.7,[Math]::Min(2.0,$value)),2)
     $mini.Content.LayoutTransform=New-Object Windows.Media.ScaleTransform $S.scale,$S.scale
     $mini.Content.Child.MaxHeight=($area.Height-42)/$S.scale
     if($S.folded){
@@ -180,8 +180,6 @@ function Set-MiniScale([double]$value,[switch]$loading){
         $mini.Left=[Math]::Max($area.Left,[Math]::Min($mini.Left,$area.Right-$mini.Width))
     }
     $scaleMenu.Header='위젯 크기  {0:0}%' -f ($S.scale*100)
-    $scaleMenu.Items[0].IsEnabled=$S.scale -lt 2
-    $scaleMenu.Items[1].IsEnabled=$S.scale -gt 0.7
     if(!$loading){@{scale=$S.scale}|ConvertTo-Json|Set-Content $scalePath -Encoding UTF8}
 }
 function Read-MiniScale {
@@ -301,9 +299,60 @@ $mini.Add_LostMouseCapture({if(!$mini.IsMouseCaptured){End-WidgetMove $false}})
 $foldButton.Add_Click({Set-Folded (!$S.folded)})
 Read-MiniScale
 if(Test-Path $foldPath){Read-Fold}
-$scaleMenu.Items[0].Add_Click({Set-MiniScale ($S.scale+0.1)})
-$scaleMenu.Items[1].Add_Click({Set-MiniScale ($S.scale-0.1)})
-$scaleMenu.Items[2].Add_Click({Set-MiniScale 1})
+function Show-ScaleDialog {
+    $original=$S.scale
+    [xml]$markup=@'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AI 사용량 · 위젯 크기" SizeToContent="WidthAndHeight" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" Topmost="True" Background="White" FontFamily="Malgun Gothic" FontSize="13">
+<StackPanel Margin="20" Width="310">
+<TextBlock Text="펼친 위젯 크기" FontWeight="Bold" FontSize="15"/>
+<DockPanel Margin="0,16,0,6">
+<TextBlock DockPanel.Dock="Right" Text="%" VerticalAlignment="Center"/>
+<TextBox DockPanel.Dock="Right" Name="Percent" Width="52" Margin="12,0,5,0" MaxLength="3" Padding="4" TextAlignment="Center"/>
+<Slider Name="Range" Minimum="70" Maximum="200" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center"/>
+</DockPanel>
+<TextBlock Name="Hint" Text="70~200% · 1% 단위" Foreground="#505866"/>
+<DockPanel Margin="0,18,0,0">
+<Button Name="Reset" Content="원래 크기" Padding="10,5" DockPanel.Dock="Left"/>
+<Button Name="Save" Content="저장" Padding="16,5" DockPanel.Dock="Right" IsDefault="True"/>
+<Button Content="취소" Padding="12,5" Margin="0,0,6,0" HorizontalAlignment="Right" IsCancel="True"/>
+</DockPanel></StackPanel></Window>
+'@
+    $dlg=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $markup))
+    $dlg.Owner=$mini
+    $slider=$dlg.FindName('Range')
+    $box=$dlg.FindName('Percent')
+    $save=$dlg.FindName('Save')
+    $hint=$dlg.FindName('Hint')
+    $slider.Value=[Math]::Round(100*$original)
+    $box.Text=[string]$slider.Value
+    $slider.Add_ValueChanged({$box.Text=[string][int]$slider.Value})
+    $box.Add_TextChanged({
+        $valid=$box.Text -match '^(?:[7-9][0-9]|1[0-9]{2}|200)$'
+        $save.IsEnabled=$valid
+        $hint.Foreground=if($valid){'#505866'}else{'#B91C1C'}
+        if($valid){
+            $slider.Value=[int]$box.Text
+            Set-MiniScale ($slider.Value/100) -loading
+        }
+    })
+    $dlg.FindName('Reset').Add_Click({$box.Text='100'})
+    $save.Add_Click({$dlg.DialogResult=$true})
+    $dlg.Add_ContentRendered({[void]$box.Focus();$box.SelectAll()})
+    if($TestUI){
+        $dlg.Add_Loaded({
+            $slider.Value=124
+            if($box.Text -ne '124' -or $S.scale -ne 1.24){throw 'slider'}
+            $box.Text='201'
+            if($save.IsEnabled){throw 'invalid'}
+            $box.Text='117'
+            if($slider.Value -ne 117){throw 'input'}
+            $dlg.DialogResult=$true
+        })
+    }
+    if($dlg.ShowDialog()){Set-MiniScale ($slider.Value/100)}
+    else{Set-MiniScale $original -loading}
+}
+$scaleMenu.Add_Click({Show-ScaleDialog})
 $mini.Add_PreviewMouseWheel({param($sender,$event)
     if([Windows.Input.Keyboard]::Modifiers -eq 'Control'){
         $event.Handled=$true
@@ -763,22 +812,22 @@ if ($TestUI){
     if($stack.Children.Count -ne 1 -or $accountMenu.Items[5].IsEnabled){throw 'last visible'}
     Test-Click $accountMenu.Items[5]
     if($stack.Children.Count -ne 1){throw 'last hidden'}
-    Test-Click $scaleMenu.Items[0]
+    Test-Click $scaleMenu
     $mini.UpdateLayout()
-    if($mini.ActualWidth -le 244 -or $S.scale -ne 1.1){throw 'larger'}
+    if($mini.ActualWidth -le 244 -or $S.scale -ne 1.17){throw 'larger'}
     $A.Clear();Read-List;Read-MiniScale;Build-AccountMenu
-    if($S.scale -ne 1.1 -or $accountMenu.Items[0].IsChecked -or !$accountMenu.Items[5].IsChecked){throw 'preferences'}
+    if($S.scale -ne 1.17 -or $accountMenu.Items[0].IsChecked -or !$accountMenu.Items[5].IsChecked){throw 'preferences'}
     foreach($i in 0..4){Test-Click $accountMenu.Items[$i]}
     if($stack.Children.Count -ne 6){throw 'restore visible'}
     Set-MiniScale 3
     $mini.UpdateLayout()
     if($mini.ActualWidth -ne 488 -or $mini.ActualHeight -gt $area.Height){throw 'scaled bounds'}
-    if($S.scale -ne 2 -or $scaleMenu.Items[0].IsEnabled){throw 'max'}
-    Test-Click $scaleMenu.Items[1]
+    if($S.scale -ne 2){throw 'max'}
+    Set-MiniScale 1.9
     if($S.scale -ne 1.9){throw 'smaller'}
     Set-MiniScale 0.4
-    if($S.scale -ne 0.7 -or $scaleMenu.Items[1].IsEnabled){throw 'min'}
-    Test-Click $scaleMenu.Items[2]
+    if($S.scale -ne 0.7){throw 'min'}
+    Set-MiniScale 1
     if($mini.Width -ne 244 -or $S.scale -ne 1){throw 'reset'}
     $mini.ContextMenu.Items[1].RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))
     if(!$w.IsVisible -or $mini.IsVisible){throw 'manage'}
