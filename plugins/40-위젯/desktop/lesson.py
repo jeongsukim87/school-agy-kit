@@ -89,14 +89,23 @@ class LessonUI:
         self.root.after(100,finish)
 
     def apply_theme(self, name=None):
-        super().apply_theme(name)
+        if name and name in getattr(self,"palette",{}):
+            bg = self.palette[name]
+            dark = int(bg[1:3],16) <= 160
+            self.col = dict(bg=bg, ink="#ffffff" if dark else "#19182B",
+                            gray="#DADCEB" if dark else "#38364B",
+                            accent="#FFDF83" if dark else "#A21542")
+            super().apply_theme(None)
+            self.draw()
+        else:
+            super().apply_theme(name)
         if not hasattr(self, "chip"):
             return
         self.bar_bg = self.col["bg"]
         self.hover_bg = self.col["bg"]
         self.arrow_fg = self.col["gray"]
         self.arrow.configure(bg=self.bar_bg, fg=self.arrow_fg)
-        self.chip.itemconfigure(self.chip_dot, fill="#AB78FF" if self.col["ink"]=="#ffffff" else "#6236AC")
+        self.chip.itemconfigure(self.chip_dot, fill="#D2ACFF" if self.col["ink"]=="#ffffff" else "#6236AC")
         self.chip.itemconfigure(self.chip_title, fill=self.col["ink"])
         self.chip.itemconfigure(self.chip_arrow, fill=self.arrow_fg)
         if name:

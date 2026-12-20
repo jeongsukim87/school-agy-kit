@@ -12,7 +12,7 @@ $desktop=[Environment]::GetFolderPath('Desktop')
 $link=Join-Path $desktop '위젯 모두 켜기.lnk'
 $sc=(New-Object -ComObject WScript.Shell).CreateShortcut($link)
 if ((Test-Path -LiteralPath $link) -and !$sc.Arguments.Contains($entry)) { throw '바탕화면에 같은 이름의 다른 바로가기가 있습니다.' }
-foreach ($name in @('Start-Widgets.ps1','dock.pyw')) {
+foreach ($name in @('Start-Widgets.ps1','client.py','dock.pyw')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $dir $name) -Force
 }
 [IO.File]::WriteAllText((Join-Path $dir 'root.txt'),$root)

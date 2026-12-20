@@ -2,6 +2,14 @@
 from types import FunctionType
 
 class Controls:
+    def draw(self):
+        global DIM, GRAY, BLUE, RED
+        if hasattr(self,"bar_bg"):
+            light = int(self.bar_bg[1:3],16)>160
+            DIM, GRAY = ("#504859","#38364B") if light else ("#D0CDDE","#E0E0EF")
+            BLUE, RED = ("#164589","#961638") if light else ("#9DD9FF","#FFA5B4")
+        return self._draw_calendar()
+
     def size_dialog(self):
         from tkinter import ttk
         original = round(self.scale*100)
@@ -261,4 +269,5 @@ def extend(host):
     env = host.__init__.__globals__
     controls = {key: FunctionType(fn.__code__, env, key, fn.__defaults__)
                 for key, fn in vars(Controls).items() if not key.startswith("_")}
+    controls["_draw_calendar"] = host.draw
     return type("DesktopWidget", (host,), controls)

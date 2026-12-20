@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 import subprocess
 import tkinter as tk
+import runpy
+import uuid
+
+colors = runpy.run_path(str(Path(__file__).with_name("client.py")))
 
 u = C.windll.user32
 kernel = C.windll.kernel32
@@ -132,13 +136,22 @@ class Dock:
         self.grip = round(16*self.unit)
         self.gap = round(5*self.unit)
         self.bar = tk.Canvas(r, highlightthickness=0, bd=0, cursor="fleur", bg="#282A34")
+        self.palette = colors["PALETTE"]
+        self.theme = tk.StringVar(r, "검정")
+        try:
+            name = CONF.with_name("theme.txt").read_text(encoding="utf8").split(":",1)[-1]
+            if name in self.palette:
+                self.theme.set(name)
+        except (OSError,ValueError):
+            pass
+        self.tint()
         self.bar.pack(fill="both",expand=True)
         self.bar.bind("<ButtonPress-1>",self.start)
         self.bar.bind("<B1-Motion>",self.drag)
         self.bar.bind("<ButtonRelease-1>",self.end)
         self.bar.bind("<Button-3>",self.popup)
-        self.bar.bind("<Enter>",lambda e:self.bar.configure(bg="#414656"))
-        self.bar.bind("<Leave>",lambda e:self.bar.configure(bg="#282A34"))
+        self.bar.bind("<Enter>",lambda e:self.bar.configure(bg=self.hover))
+        self.bar.bind("<Leave>",lambda e:self.bar.configure(bg=self.background))
         self.menu = tk.Menu(r, tearoff=False, font=("맑은 고딕",10))
         self.launch_menu = tk.Menu(self.menu, tearoff=0, font=("맑은 고딕",10),
                                    postcommand=self.fill_launch_menu)
@@ -150,6 +163,7 @@ class Dock:
         self.editor = None
         self.side = tk.StringVar(r, value="left")
         self.menu.add_command(label="순서 바꾸기…",command=self.order_dialog)
+        self.menu.add_command(label="전체 위젯 배경색…",command=lambda:r.after_idle(lambda:colors["palette_window"](self)))
         self.menu.add_command(label="접힌 위젯 투명도…",command=self.transparency_dialog)
         self.menu.add_separator()
         for key,label in (("left","왼쪽 아래로"),("right","오른쪽 아래로")):
@@ -175,6 +189,27 @@ class Dock:
         except (OSError,ValueError,TypeError,KeyError):
             self.default()
         self.poll()
+
+    def tint(self):
+        self.background = self.palette[self.theme.get()]
+        light = int(self.background[1:3],16)>160
+        self.dots = "#353144" if light else "#F1F3FC"
+        self.hover = "#FFFFFF" if light else "#474459"
+        self.bar.configure(bg=self.background)
+        self.bar.itemconfigure("all",fill=self.dots)
+
+    def change_background(self):
+        path = CONF.with_name("theme.txt")
+        try:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            temp = path.with_suffix(".tmp")
+            temp.write_text(uuid.uuid4().hex+":"+self.theme.get(), encoding="utf8")
+            temp.replace(path)
+            self.tint()
+        except OSError:
+            from tkinter import messagebox
+            self.theme.set(next(k for k,v in self.palette.items() if v==self.background))
+            messagebox.showerror("전체 위젯 배경색","색상을 저장하지 못했습니다.",parent=self.root)
 
     def default(self):
         left,_,_,bottom = workarea()
@@ -521,7 +556,7 @@ class Dock:
             for dx in (-2,2):
                 for dy in (-6,0,6):
                     a,b = self.grip//2+dx, height//2+dy
-                    self.bar.create_oval(a-1,b-1,a+1,b+1,outline="",fill="#D7DBE9")
+                    self.bar.create_oval(a-1,b-1,a+1,b+1,outline="",fill=self.dots)
             self.root.deiconify()
             self.root.update_idletasks()
             h = int(self.root.wm_frame(),16)

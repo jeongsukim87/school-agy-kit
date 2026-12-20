@@ -2,6 +2,22 @@
 from types import FunctionType
 
 class Controls:
+    def readable(self, color):
+        # Preserve the shortcut hue, with extra contrast for small text.
+        def luminance(rgb):
+            values = [v/255 for v in rgb]
+            return sum(k*(v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4)
+                       for v,k in zip(values,(0.2126,0.7152,0.0722)))
+        bg = luminance([v//257 for v in self.root.winfo_rgb(self.bar_bg)])
+        rgb = [v//257 for v in self.root.winfo_rgb(color)]
+        target = (22,18,40) if bg>0.18 else (255,255,255)
+        for step in range(21):
+            sample = [round(v+(end-v)*step/20) for v,end in zip(rgb,target)]
+            fg = luminance(sample)
+            if (max(bg,fg)+0.05)/(min(bg,fg)+0.05)>=6:
+                break
+        return "#%02x%02x%02x" % tuple(sample)
+
     def resize_part(self, part):
         from tkinter import font
         if part.winfo_class() not in ("Frame", "Label", "Menubutton"):

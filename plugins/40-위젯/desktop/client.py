@@ -66,6 +66,14 @@ def prepare(base, kind):
     return "새 버전을 받았습니다. 다음 실행 때 적용됩니다."
 
 
+PALETTE = {
+    "검정":"#202024", "남색":"#192D47", "청록":"#123C3C",
+    "자두색":"#39283F", "갈색":"#3C2D28", "로즈":"#692D49",
+    "하늘":"#DEEEFF", "민트":"#D7F5EA", "라벤더":"#ECE4FF",
+    "크림":"#FFF2CE", "살구":"#FFE4D4", "핑크":"#FFDFEC",
+}
+
+
 def palette_window(widget):
     """A keyboard-accessible, two-row paint palette at the pointer."""
     r = widget.root
@@ -153,6 +161,7 @@ def attach(ui, base, kind):
     class Managed(ui):
         def __init__(self):
             self._alpha_path = base.parent.parent/"SchoolWidgetLauncher"/"transparency.txt"
+            self._color_stamp = None
             self._alpha_stamp = None
             self._alpha_value = 0
             self._alpha_table = (0,None)
@@ -161,6 +170,13 @@ def attach(ui, base, kind):
             self._checking = False
             menu = self.m if kind == "shortcut" else self.menu
             if hasattr(self, "palette"):
+                self.palette = {("기본" if kind=="lesson" and k=="검정" else k): v
+                                for k,v in PALETTE.items()}
+                if kind == "lesson":
+                    self.apply_theme(self.conf.get("theme") or "기본")
+                else:
+                    self.change_background(False)
+                self.sync_color()
                 for index in range(menu.index("end")+1):
                     if menu.type(index)=="cascade" and menu.entrycget(index,"label")=="배경색":
                         menu.delete(index)
@@ -180,6 +196,26 @@ def attach(ui, base, kind):
                         menu.insert_command(menu.index("end"),label="정렬판 켜기",command=lambda:self.restart_dock(dock))
                 menu.configure(postcommand=show_restore)
             self.root.after(3500, self.periodic_release)
+
+        def sync_color(self):
+            # Each widget consumes a dock choice once. Later individual edits take priority.
+            path = self._alpha_path.with_name("theme.txt")
+            try:
+                stamp = path.stat().st_mtime_ns
+                if self._color_stamp == stamp:
+                    return
+                raw = path.read_text(encoding="utf8")
+                token, name = raw.split(":", 1)
+                if len(token)!=32 or name not in PALETTE:
+                    return
+                ack = base/"theme-applied"
+                if not ack.exists() or ack.read_text(encoding="utf8") != token:
+                    self.theme.set("기본" if kind=="lesson" and name=="검정" else name)
+                    self.change_background()
+                    ack.write_text(token, encoding="utf8")
+                self._color_stamp = stamp
+            except (OSError, ValueError):
+                pass
 
         def read_transparency(self):
             try:
@@ -206,6 +242,7 @@ def attach(ui, base, kind):
 
         def poll_transparency(self):
             try:
+                self.sync_color()
                 if getattr(self,"folded",False):
                     old = self._alpha_value
                     if self.read_transparency() != old:

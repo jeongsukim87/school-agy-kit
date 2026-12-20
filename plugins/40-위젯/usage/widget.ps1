@@ -91,7 +91,7 @@ $chip=[Windows.Markup.XamlReader]::Parse(@"
 "@)
 $foldPath=Join-Path $dir 'fold.json'
 $S.folded=$false
-$themes=[ordered]@{'검정'='#202024';'남색'='#182D49';'청록'='#103C3A';'자두색'='#412540';'갈색'='#402C24';'로즈'='#762D50';'하늘'='#D3E9FF';'민트'='#C5F2E3';'라벤더'='#E5DAFF';'크림'='#FFF1C6';'살구'='#FFDCC6';'핑크'='#FFD3E5'}
+$themes=[ordered]@{'검정'='#202024';'남색'='#192D47';'청록'='#123C3C';'자두색'='#39283F';'갈색'='#3C2D28';'로즈'='#692D49';'하늘'='#DEEEFF';'민트'='#D7F5EA';'라벤더'='#ECE4FF';'크림'='#FFF2CE';'살구'='#FFE4D4';'핑크'='#FFDFEC'}
 $themePath=Join-Path $dir 'background.json'
 $themeMenu=$mini.ContextMenu.Items[6]
 function Set-Background($name,[switch]$loading){
@@ -99,11 +99,20 @@ function Set-Background($name,[switch]$loading){
     $mini.Content.Background=$themes[$name]
     $S.light=$mini.Content.Background.Color.R -gt 160
     if($S.light){
-        $S.ink='#212333';$S.hint='#464558';$S.warning='#793800';$S.accent='#214579'
-        $S.track='#B7B6C2';$S.good='#006C46';$S.bad='#B21737';$S.dim='#535566'
+        $S.ink='#19182B';$S.hint='#38364B';$S.warning='#90380B';$S.bad='#B0123E';$S.dim='#48465A'
+        # 배경색에 맞춰 기본 막대와 빈 트랙의 색조를 맞춘다.
+        $tones=@{
+            '하늘'=@('#1556A0','#B7D3F0');'민트'=@('#006453','#ACDCCC')
+            '라벤더'=@('#573EA0','#CFC3EC');'크림'=@('#365A76','#E3D6AF')
+            '살구'=@('#724274','#EAC4B6');'핑크'=@('#753477','#E9BFD6')
+        }
+        $S.good,$S.track=$tones[$name]
+        $S.accent=$S.good
     }else{
         $S.ink='#FAFAFA';$S.hint='#D4D4DF';$S.warning='#FFDA66';$S.accent='#C9DBFF'
-        $S.track='#575766';$S.good='#52DF91';$S.bad='#FF8585';$S.dim='#B7BBC5'
+        $S.track='#49495B';$S.bad='#FF9CA9';$S.dim='#D4D3DF'
+        $S.good=@{'검정'='#64E6AC';'남색'='#89D9FF';'청록'='#78EACB';'자두색'='#DCB7FF';'갈색'='#98E6DA';'로즈'='#FFC2E4'}[$name]
+        $S.accent=$S.good
     }
     $foldButton.Foreground=$S.hint
     $gripLine.Background=$S.hint
@@ -251,6 +260,24 @@ function Read-MiniScale {
 }
 $transparencyPath=Join-Path $dockDir 'transparency.txt'
 if($TestUI){$transparencyPath=Join-Path $dir 'transparency.txt'}
+$groupTheme=Join-Path (Split-Path $transparencyPath) 'theme.txt'
+function Sync-GroupTheme {
+    try{
+        if(![IO.File]::Exists($groupTheme)){return}
+        $stamp=[IO.File]::GetLastWriteTimeUtc($groupTheme).Ticks
+        if($S.groupStamp -eq $stamp){return}
+        $raw=[IO.File]::ReadAllText($groupTheme)
+        if($raw -notmatch '^([0-9a-f]{32}):(.+)$'){return}
+        $token=$Matches[1];$name=$Matches[2]
+        if(!$themes.Contains($name)){return}
+        $ack=Join-Path $dir 'theme-applied'
+        if(![IO.File]::Exists($ack) -or [IO.File]::ReadAllText($ack) -ne $token){
+            Set-Background $name
+            [IO.File]::WriteAllText($ack,$token)
+        }
+        $S.groupStamp=$stamp
+    }catch{if($TestUI){throw}}
+}
 function Sync-ChipOpacity {
     if(!$S.folded){$mini.Content.Opacity=1.0;$S.alphaStamp=$null;return}
     try{
@@ -491,7 +518,7 @@ $w.Add_Closing({param($sender,$event)
 })
 function Mini-Text($parent,$text,$width,$color=$S.ink){
     $t=New-Object Windows.Controls.TextBlock
-    $t.Text=$text;$t.Width=$width;$t.FontSize=11;$t.Foreground=$color
+    $t.Text=$text;$t.Width=$width;$t.FontSize=11;$t.FontWeight="Medium";$t.Foreground=$color
     $t.VerticalAlignment='Center';$t.TextTrimming='CharacterEllipsis'
     Put $parent $t
 }
@@ -826,6 +853,13 @@ if ($TestUI){
     if(!$S.light -or $chip.Children[1].Foreground.Color.R -gt 80 -or $stack.Children[0].Children[1].Children[0].Children[0].Foreground.Color.R -gt 80){throw 'pink contrast'}
     Set-Background '검정'
     if($S.light -or $chip.Children[1].Foreground.Color.R -lt 200){throw 'dark contrast'}
+    [IO.File]::WriteAllText($groupTheme,([guid]::NewGuid().ToString('N')+':핑크'))
+    Sync-GroupTheme
+    if($S.selectedColor -ne '핑크'){throw 'dock theme'}
+    Set-Background '검정'
+    $S.groupStamp=$null
+    Sync-GroupTheme
+    if($S.selectedColor -ne '검정'){throw 'individual override'}
     $realProvider=$provider
     $provider=Join-Path $dir 'fake-provider.ps1'
     Set-Content $provider -Value '''{"Rows":[{"Name":"5시간","Pct":42,"Reset":null}]}''' -Encoding UTF8
@@ -950,6 +984,7 @@ Start-Display
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[timespan]::FromSeconds(1)
 $timer.Add_Tick({
+    if($S.mode -eq 'widget'){Sync-GroupTheme}
     if($S.updater){
         if($S.updater.HasExited){
             $S.stopEvent.Dispose();$S.updater=$null

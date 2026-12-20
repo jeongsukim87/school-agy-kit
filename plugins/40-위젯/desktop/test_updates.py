@@ -89,6 +89,45 @@ class TestUpdates(unittest.TestCase):
             widget.present_chip(1, 1, source)
             self.assertEqual(widget.pixels, expected)
 
+    def test_dock_palette(self):
+        class ColorHost(Host):
+            def __init__(self):
+                super().__init__()
+                self.theme = self
+                self.palette = {}
+                self.m = self
+                self.saved = []
+            def set(self, name):
+                self.name = name
+            def change_background(self, persist=True):
+                if persist:
+                    self.saved.append(self.name)
+            def apply_theme(self, name):
+                pass
+            conf = {}
+            def type(self, i):
+                return "command"
+
+        folder = self.base.parent.parent/"SchoolWidgetLauncher"
+        folder.mkdir()
+        path = folder/"theme.txt"
+        for kind in ("lesson","shortcut","calendar"):
+            base = self.base.parent/kind
+            base.mkdir()
+            create = module["attach"](ColorHost, base, kind)
+            for i,name in enumerate(module["PALETTE"]):
+                path.write_text(f"{i:032x}:{name}",encoding="utf8")
+                widget = create()
+                self.assertEqual(widget.saved,["기본" if kind=="lesson" and name=="검정" else name])
+                self.assertEqual(create().saved,[])
+            path.write_text("f"*32+":핑크",encoding="utf8")
+            widget._color_stamp = None
+            widget.sync_color()
+            self.assertEqual(widget.saved,["핑크","핑크"])
+            path.write_text("e"*32+":unknown",encoding="utf8")
+            widget.sync_color()
+            self.assertEqual(len(widget.saved),2)
+
     def test_offline(self):
         self.get = lambda url: (_ for _ in ()).throw(OSError())
         with self.assertRaises(OSError):
