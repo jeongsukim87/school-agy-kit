@@ -143,7 +143,7 @@ class Connection:
             if not isinstance(result, dict) or not result or result.get('disconnected') is False:
                 msg = 'EVPN 종료 여부를 직접 확인하세요'
             elif not result.get('connected') or result.get('work_exit') != 0:
-                msg = 'EVPN 연결 실패 · 2-3의 사전 설정을 확인하세요'
+                msg = 'EVPN 연결 실패 · 2-5의 사전 설정을 확인하세요'
             elif result.get('disconnected') is True:
                 msg = 'EVPN 연결을 종료했습니다'
             else:
