@@ -9,11 +9,11 @@ function Read-ClaudeSession {
 function Test-ClaudeSession($session){
     return ($session.accessToken -and [long]$session.expiresAt -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
 }
-function Invoke-ClaudeStatus {
+function Invoke-ClaudeRefresh {
     # CLI가 현재 프로필의 갱신과 저장을 담당한다. 계정 정보가 포함된 출력은 버린다.
     $info=New-Object Diagnostics.ProcessStartInfo
     $info.FileName=$exe
-    $info.Arguments='auth status --json'
+    $info.Arguments='-p --no-session-persistence --setting-sources "" --strict-mcp-config --tools ""'
     $info.WorkingDirectory=$base
     $info.UseShellExecute=$false
     $info.CreateNoWindow=$true
@@ -26,6 +26,8 @@ function Invoke-ClaudeStatus {
     }
     $process=[Diagnostics.Process]::Start($info)
     try{
+        # 빈 입력으로 초기화만 수행한다. 종료 코드 대신 저장된 세션을 확인한다.
+        $process.StandardInput.WriteLine()
         $process.StandardInput.Close()
         $process.BeginOutputReadLine()
         $process.BeginErrorReadLine()
@@ -37,23 +39,31 @@ function Update-ClaudeSession($previous){
     # 다른 CLI에서 이미 갱신했다면 새 인증을 그대로 사용한다.
     $current=Read-ClaudeSession
     if((Test-ClaudeSession $current) -and $current.accessToken -cne $previous.accessToken){return $current}
-    if(!$current.refreshToken){return $null}
+    if(!$current.refreshToken){return $current}
     $stamp=Join-Path $base ("claude-refresh-"+$id+".stamp")
-    if((Test-Path -LiteralPath $stamp) -and (Get-Item -LiteralPath $stamp).LastWriteTimeUtc -gt [datetime]::UtcNow.AddMinutes(-5)){
+    if((Test-Path -LiteralPath $stamp) -and (Get-Item -LiteralPath $stamp).LastWriteTimeUtc -gt [datetime]::UtcNow.AddMinutes(-2)){
         return $current
     }
     [IO.File]::WriteAllText($stamp,'')
-    Invoke-ClaudeStatus
-    return Read-ClaudeSession
+    try {
+        Invoke-ClaudeRefresh
+        $next=Read-ClaudeSession
+        if(Test-ClaudeSession $next){return $next}
+    } catch { } # CLI 실패 시 아직 유효한 세션은 계속 사용한다.
+    return $current
 }
 function Get-ClaudeUsage {
     $reason='인증 정보 읽기 실패 · 재시도 예정'
     try {
         $session=Read-ClaudeSession
         $attempted=$false
+        if((Test-ClaudeSession $session) -and $session.refreshToken -and
+            [long]$session.expiresAt -le [DateTimeOffset]::UtcNow.AddMinutes(5).ToUnixTimeMilliseconds()){
+            $session=Update-ClaudeSession $session
+        }
         if(!(Test-ClaudeSession $session)){
             if(!$session.refreshToken){return @{Fail='다시 로그인해 주세요'}}
-            $reason='인증 갱신 대기 · 계속되면 다시 로그인'
+            $reason='인증 갱신 대기 · 5분 후 재시도'
             $attempted=$true
             $session=Update-ClaudeSession $session
             if(!(Test-ClaudeSession $session)){
@@ -70,7 +80,7 @@ function Get-ClaudeUsage {
                 $code=[int]$_.Exception.Response.StatusCode
                 if($code -eq 401){
                     if(!$attempted){
-                        $reason='인증 갱신 대기 · 계속되면 다시 로그인'
+                        $reason='인증 갱신 대기 · 5분 후 재시도'
                         $next=Update-ClaudeSession $session
                         if((Test-ClaudeSession $next) -and $next.accessToken -cne $session.accessToken){
                             $session=$next
@@ -78,6 +88,7 @@ function Get-ClaudeUsage {
                             continue
                         }
                     }
+                    if($session.refreshToken){return @{Fail='인증 갱신 대기 · 5분 후 재시도'}}
                     return @{Fail='인증 거절 (401) · 다시 로그인'}
                 }
                 if($code -eq 403){return @{Fail='접근 거절'}}
