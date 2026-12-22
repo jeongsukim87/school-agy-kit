@@ -123,8 +123,10 @@
     },
     {
       "path": "widget/시트연동.py",
-      "sha256": "16549f46b1a7a1472fb26206ef4f57abe0a4eaeb2f955dd586533da7351c058a",
-      "replaces": []
+      "sha256": "af3e491947e75688ff732fe9d5d52c8b671b5d8ba8fcdebc1e1eb9a7813d2b66",
+      "replaces": [
+        "16549f46b1a7a1472fb26206ef4f57abe0a4eaeb2f955dd586533da7351c058a"
+      ]
     },
     {
       "path": "widget/바로가기_설정창.pyw",
