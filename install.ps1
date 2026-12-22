@@ -165,6 +165,75 @@ function Install-WidgetFold {
     return [IO.File]::ReadAllText($entry).Contains('def size_dialog(')
 }
 
+function Get-WorkTextHash {
+    param([string]$Path)
+    # 줄바꿈과 UTF-8 BOM 차이는 같은 파일로 봅니다.
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($Path).Replace("`r`n", "`n"))
+        [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+}
+
+function Install-WorkUpdate {
+    # 출장·시간표·품의 훑기 등 추가 기능을 업무 폴더에 넣습니다.
+    # 사용자가 고친 파일이 하나라도 있으면 아무것도 바꾸지 않고 $false를 돌려줍니다.
+    param([string]$Folder, [string]$Assets)
+
+    $manifestPath = Join-Path $Assets 'manifest.json'
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { return $false }
+    $manifest = [IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
+    $changes = @()
+    foreach ($item in $manifest.files) {
+        $relative = $item.path.Replace('/', '\')
+        $source = Join-Path (Join-Path $Assets 'files') $relative
+        $target = Join-Path $Folder $relative
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or
+            (Get-WorkTextHash $source) -ne $item.sha256) { return $false }
+        $exists = Test-Path -LiteralPath $target
+        if ($exists) {
+            if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { return $false }
+            $current = Get-WorkTextHash $target
+            if ($current -eq $item.sha256) { continue }
+            if ($current -notin @($item.replaces)) { return $false }
+        } elseif (@($item.replaces).Count -gt 0) { return $false }
+        $changes += [pscustomobject]@{ Relative = $relative; Source = $source; Target = $target; Exists = $exists }
+    }
+    if ($changes.Count -eq 0) { return $true }
+
+    $backup = Join-Path $env:LOCALAPPDATA ('school-agy-kit\work-before-' + [guid]::NewGuid().ToString('N'))
+    foreach ($change in ($changes | Where-Object Exists)) {
+        $saved = Join-Path $backup $change.Relative
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($saved))
+        [IO.File]::Copy($change.Target, $saved, $false)
+    }
+    $done = @()
+    try {
+        foreach ($change in $changes) {
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($change.Target))
+            $done += $change
+            [IO.File]::Copy($change.Source, $change.Target, $true)
+        }
+    } catch {
+        foreach ($change in $done) {
+            if ($change.Exists) { [IO.File]::Copy((Join-Path $backup $change.Relative), $change.Target, $true) }
+            elseif (Test-Path -LiteralPath $change.Target) { Remove-Item -LiteralPath $change.Target -Force }
+        }
+        return $false
+    }
+    return $true
+}
+
+function Install-StageUpdate {
+    # 방금 받은 임시 폴더 전용. 원본 저장소가 바뀌었으면 시험을 마친 판으로 맞춘 뒤 적용합니다.
+    param([string]$Folder, [string]$GitPath, [string]$Assets)
+    if (Install-WorkUpdate $Folder $Assets) { return $true }
+    $base = ([IO.File]::ReadAllText((Join-Path $Assets 'manifest.json')) | ConvertFrom-Json).base
+    if ($base -notmatch '^[0-9a-f]{40}$') { return $false }
+    $reset = Invoke-InstallCommand $GitPath @('-C', $Folder, 'reset', '--hard', $base)
+    return ($reset.ExitCode -eq 0 -and (Install-WorkUpdate $Folder $Assets))
+}
+
 function Read-InstalledPlugins {
     $result = Invoke-InstallCommand $agyCommand.Source @('plugin', 'list', '--json')
     if ($result.ExitCode -ne 0) {
@@ -327,7 +396,9 @@ if (Test-Path -LiteralPath $WorkRoot) {
     Write-Host '기존 작업 폴더를 사용합니다.'
     if (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
         ($PrepareOnly -or $All -or -not $Only -or '40' -in $requestedNumbers)) {
-        if (-not $git -or -not (Install-ClickConfirmation $WorkRoot $git.Source (Join-Path $PSScriptRoot 'widget-update'))) {
+        if (Install-WorkUpdate $WorkRoot (Join-Path $PSScriptRoot 'work-update')) {
+            Write-Host '출장·시간표·품의 등 추가 기능을 확인했습니다.'
+        } elseif (-not $git -or -not (Install-ClickConfirmation $WorkRoot $git.Source (Join-Path $PSScriptRoot 'widget-update'))) {
             Write-Warning '바로가기 위젯 버전이 다르거나 Git이 없어 실행 확인을 적용하지 못했습니다. 기존 파일을 유지합니다.'
         } elseif (Test-Path -LiteralPath (Join-Path $WorkRoot 'widget\widget_connection.py') -PathType Leaf) {
             $assets = Join-Path $PSScriptRoot 'widget-update'
@@ -335,6 +406,9 @@ if (Test-Path -LiteralPath $WorkRoot) {
                 -not (Install-WidgetFold $WorkRoot $git.Source $assets)) {
                 Write-Warning '기존 접속 모드나 위젯 버전이 달라 접기 기능을 적용하지 못했습니다.'
             }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $WorkRoot 'main_chuljang.py') -PathType Leaf)) {
+            Write-Warning '업무 폴더에 고친 파일이 있거나 버전이 달라 출장·시간표 등 추가 기능을 넣지 않았습니다. 새 폴더를 -WorkRoot로 지정하면 전체 기능을 받을 수 있습니다.'
         }
     }
 } else {
@@ -371,10 +445,8 @@ if (Test-Path -LiteralPath $WorkRoot) {
             if ($missingFiles.Count -gt 0) {
                 $workError = "받은 저장소에 $($missingFiles -join ', ') 파일이 없습니다. 강사에게 저장소 주소를 확인해 주세요."
             } elseif (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
-                      (-not (Install-ClickConfirmation $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')) -or
-                       -not (Install-WidgetMode $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')) -or
-                       -not (Install-WidgetFold $stage $git.Source (Join-Path $PSScriptRoot 'widget-update')))) {
-                $workError = '받은 위젯에 실행 확인, 접속 모드, 접기 기능을 적용할 수 없습니다. 새 작업 폴더를 만들지 않았습니다. 키트 버전을 확인해 주세요.'
+                      -not (Install-StageUpdate $stage $git.Source (Join-Path $PSScriptRoot 'work-update'))) {
+                $workError = '받은 업무 폴더에 추가 기능을 적용할 수 없습니다. 새 작업 폴더를 만들지 않았습니다. 키트를 다시 받아 주세요.'
             } else {
                 # 이동 직전에 같은 이름의 폴더가 생겨도 내용을 합치거나 덮어쓰지 않습니다.
                 [IO.Directory]::Move($stage, $target)

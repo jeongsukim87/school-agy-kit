@@ -1,0 +1,136 @@
+{
+  "base": "ac6c875aa1f393d2a74e1337691b0bd85bb83f86",
+  "files": [
+    {
+      "path": "bokmu_split.py",
+      "sha256": "630766f7ed427f1f59965b24cb6590c08629afed7deaa91d58399301a1388e10",
+      "replaces": []
+    },
+    {
+      "path": "drive_upload.py",
+      "sha256": "6ec0d62748afac05eb56e56bb20bc65483d2a08e0562b33797d866fc6203c27d",
+      "replaces": []
+    },
+    {
+      "path": "edufine_common.py",
+      "sha256": "e858deaca47964fa1e9589abf4cea0eb3b67bc2943f7505c5b38add6cd6b9e90",
+      "replaces": [
+        "1bf53f7afa7e8026504d04a0b38a5a14716df661acd80d749db407420a46e8f3"
+      ]
+    },
+    {
+      "path": "edufine_gian.py",
+      "sha256": "1bad596963f56f8fe397d2766e3e4cd22eb4d8d7f57e61b66afa16294901d8fc",
+      "replaces": [
+        "6c1c5993f215ab16d5ec7078b51ce157dff3c43983e4b9b486e818c6a68ba08f"
+      ]
+    },
+    {
+      "path": "edufine_punui.py",
+      "sha256": "fec1f614af8b3bec36406f520aa0415a5f312ba993d1e6df296e29295b6b2e3b",
+      "replaces": [
+        "4af43f9cf8a3c8a523f8154a946536bbf98b6b68fb3646cda094d4ae65463962"
+      ]
+    },
+    {
+      "path": "edufine_punui_all.py",
+      "sha256": "fd969e4305ec53a0e5f1b2078c19c3ff5bb152f111aef574cd70721857204f95",
+      "replaces": []
+    },
+    {
+      "path": "main_bokmu.py",
+      "sha256": "6cce22966ec03853e47a9400d96be0239b8ed8dbe488b3d24cb6fd41ece3cb86",
+      "replaces": [
+        "7176d95afc1ecd9b7f32ef1fed3cd48b07234baba76bdfc89c4c6be7b939ad61"
+      ]
+    },
+    {
+      "path": "main_chuljang.py",
+      "sha256": "a15408074bce8b6912781487ce629490dde28dc75996c05bbfd668404ea611bc",
+      "replaces": []
+    },
+    {
+      "path": "neis_cert.py",
+      "sha256": "ab45c264f19333b20c579e6f5c2bebeb9790f185e00f103d3b7cefd0b5b631eb",
+      "replaces": [
+        "a73d8478c5619970ee48cf3357ba61ac8271c2655899d811ae956c88546fc15e"
+      ]
+    },
+    {
+      "path": "poster_render.py",
+      "sha256": "029f0a3a7432666453b4b0d67dc89b7962cfda819d456eddede6653b726415c3",
+      "replaces": []
+    },
+    {
+      "path": "teacher_config.py",
+      "sha256": "06e03b8f00256261d35b4420ed14b520f527c2f563b9020f9fec2faf670b6cae",
+      "replaces": [
+        "5fd8f936874f13367b5f2d5de43a0590f5715d1f55a3e159434f20fcb8ddbd80"
+      ]
+    },
+    {
+      "path": "widget/달력위젯.pyw",
+      "sha256": "5d6ad445d0e2512dadb92229e1e5d746b9fd3ab5d1bdfbd3cee992c51947ebbe",
+      "replaces": []
+    },
+    {
+      "path": "widget/바로가기_설정.py",
+      "sha256": "b87780871be4d8e0f92dfe6351297a4932947675435688c47b943c0dc4d48ec4",
+      "replaces": [
+        "471e79f7095a1a60fe83de50c25aa8b2e0b1fe11baae15cafd1ad6ed9e15219f"
+      ]
+    },
+    {
+      "path": "widget/바로가기_엔진.py",
+      "sha256": "7da94da1108611e564da6ec0b161a20ad045972e398da4ad8f7ad3042d699bb2",
+      "replaces": [
+        "0c67c123fc1d03ec2695cd910b89485c428eb3d59c72d7960fb73eaf03e96278",
+        "979b7cc797e7938095051ff3063b8e6655f34a9711853314cbc013a674e96c6f"
+      ]
+    },
+    {
+      "path": "widget/바로가기위젯.pyw",
+      "sha256": "6e93ec3027dab6c30973200a0b22ca43502a958560bbfe5b749cf336a94b749b",
+      "replaces": [
+        "da59ded89944cf7added54c042942b97eed9202f1ad3d90b8c0b4ad5557cadeb",
+        "54471bb0d904d52b75a45c36276eb1fe66341757744d1ac66054a2c6891840ac",
+        "23132e1c9e0602256f37550d27df47f7c2da0e85d7a71c0a756f253ef3666fb9",
+        "509f2ce90e431782ab4d610006c3f12e0b14f25e9ee10260a6bdd6f19521a808",
+        "ca7eb2e21ffbb93efe053eb5e00bed1b45a8e12e782d2c4ae90c6ace39190af1",
+        "a71b564e3794b3c4de75e4eed992c4455b7c0057b090e0a4d1aeede672cf483e",
+        "76e54d50cf83a0ee16b9d222ae4de9ea45aa8e762d2985e1c5f0e59e7f5b2d17",
+        "119a34ec1795866fc827d84bd15d2bb7b968cdfdb95f35d96a52511429093325",
+        "4d4a864d416402c000ad0c91b6ac152c3dbb4c0e5633168861024123165ce4ca",
+        "eb28c629ce29a3b47d3c05f0996c83b040876d444c5506f47848a814f0b6772f",
+        "4c31c00beb23f8309a7e04b6e22fab4f63705b7f91378fad863bc28b2d863cde"
+      ]
+    },
+    {
+      "path": "widget/시간표_엔진.py",
+      "sha256": "3f2915a5fc6e55c99eac01d283572044e174f8f7206aaeff6fc2e78196e269ea",
+      "replaces": []
+    },
+    {
+      "path": "widget/시간표위젯.pyw",
+      "sha256": "9140f9655b0a5c407061928ba16d576abca73d61aff1e50d8daa9bd18ca076c8",
+      "replaces": []
+    },
+    {
+      "path": "widget/시트연동.py",
+      "sha256": "16549f46b1a7a1472fb26206ef4f57abe0a4eaeb2f955dd586533da7351c058a",
+      "replaces": []
+    },
+    {
+      "path": "widget/바로가기_설정창.pyw",
+      "sha256": "ece21430bb9c3ab9ab61d233a9ec8a8280f68cd1af831bbe14ab296f6ced1374",
+      "replaces": [
+        "6f5d3bfbd527cbdad9867ccaaec0af2d768ac96853e9f1ff3865bd6775d7bbfc"
+      ]
+    },
+    {
+      "path": "widget/net_kind.py",
+      "sha256": "4a05d62171c1bb2dd9b1b6348eb8dfc613e49f1afe0dc587520c0067d7c6341a",
+      "replaces": []
+    }
+  ]
+}
