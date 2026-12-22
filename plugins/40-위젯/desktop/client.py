@@ -165,6 +165,7 @@ def attach(ui, base, kind):
             self._alpha_stamp = None
             self._alpha_value = 0
             self._alpha_table = (0,None)
+            self._size_stamp = None
             super().__init__()
             self.root.after(180, self.poll_transparency)
             self._checking = False
@@ -217,6 +218,30 @@ def attach(ui, base, kind):
             except (OSError, ValueError):
                 pass
 
+        def sync_size(self):
+            # Folded chips only. Read again at every start, so nothing else is saved.
+            path = self._alpha_path.with_name("size.txt")
+            try:
+                stamp = path.stat().st_mtime_ns
+                if self._size_stamp == stamp:
+                    return
+                token, percent = path.read_text(encoding="ascii").split(":", 1)
+                if len(token)!=32 or not percent.isdigit() or not 70<=int(percent)<=200:
+                    return
+                self.size_chip(int(percent) / 100)
+                self._size_stamp = stamp
+            except (OSError, ValueError):
+                pass
+
+        def size_chip(self, ratio):
+            chip = getattr(self, "chip", None)
+            if chip is None:
+                return
+            chip.configure(width=round(96*self.unit*ratio), height=round(28*self.unit*ratio))
+            if getattr(self, "folded", False):
+                self.root.update_idletasks()
+                self.paint_chip()
+
         def read_transparency(self):
             try:
                 stamp = self._alpha_path.stat().st_mtime_ns
@@ -243,6 +268,7 @@ def attach(ui, base, kind):
         def poll_transparency(self):
             try:
                 self.sync_color()
+                self.sync_size()
                 if getattr(self,"folded",False):
                     old = self._alpha_value
                     if self.read_transparency() != old:

@@ -241,8 +241,9 @@ function Set-MiniScale([double]$value,[switch]$loading){
     $mini.Content.LayoutTransform=New-Object Windows.Media.ScaleTransform $S.scale,$S.scale
     $mini.Content.Child.MaxHeight=($area.Height-42)/$S.scale
     if($S.folded){
-        $mini.Content.LayoutTransform=[Windows.Media.Transform]::Identity
-        $mini.Width=96
+        $k=if($S.chipScale){$S.chipScale}else{1.0}
+        $mini.Content.LayoutTransform=New-Object Windows.Media.ScaleTransform $k,$k
+        $mini.Width=96*$k
         $mini.Left=$S.foldRight-$mini.Width
     }else{
         $mini.Width=[Math]::Ceiling(244*$S.scale)
@@ -292,7 +293,25 @@ function Sync-ChipOpacity {
         $S.alphaStamp=$stamp
     }catch{if($TestUI){throw}}
 }
+$groupSize=Join-Path (Split-Path $transparencyPath) 'size.txt'
+function Sync-GroupSize {
+    try{
+        if(![IO.File]::Exists($groupSize)){return}
+        $stamp=[IO.File]::GetLastWriteTimeUtc($groupSize).Ticks
+        if($S.sizeStamp -eq $stamp){return}
+        if([IO.File]::ReadAllText($groupSize) -notmatch '^([0-9a-f]{32}):([0-9]{2,3})$'){return}
+        $percent=[int]$Matches[2]
+        if($percent -lt 70 -or $percent -gt 200){return}
+        $S.chipScale=$percent/100.0
+        if($S.folded){Set-MiniScale $S.scale -loading}
+        $S.sizeStamp=$stamp
+    }catch{if($TestUI){throw}}
+}
 $opacityTimer=New-Object Windows.Threading.DispatcherTimer
+$sizeTimer=New-Object Windows.Threading.DispatcherTimer
+$sizeTimer.Interval=[timespan]::FromMilliseconds(800)
+$sizeTimer.Add_Tick({Sync-GroupSize})
+$sizeTimer.Start()
 $opacityTimer.Interval=[timespan]::FromMilliseconds(180)
 $opacityTimer.Add_Tick({Sync-ChipOpacity})
 function Set-Folded([bool]$value,[switch]$loading){

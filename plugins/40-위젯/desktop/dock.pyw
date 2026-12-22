@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 import tkinter as tk
 import runpy
 import uuid
@@ -95,7 +96,7 @@ def widget_windows(verified, folded_only=True):
         if folded_only and (not u.IsWindowVisible(h) or u.IsIconic(h)):
             return True
         x,y,w,hgt = rect(h)
-        if folded_only and not (90 <= w <= 400 and abs(w*28/96-hgt) <= 2):
+        if folded_only and not (60 <= w <= 400 and abs(w*28/96-hgt) <= 2):
             return True
         name = C.create_unicode_buffer(80)
         u.GetClassNameW(h,name,len(name))
@@ -164,6 +165,7 @@ class Dock:
         self.side = tk.StringVar(r, value="left")
         self.menu.add_command(label="순서 바꾸기…",command=self.order_dialog)
         self.menu.add_command(label="전체 위젯 배경색…",command=lambda:r.after_idle(lambda:colors["palette_window"](self)))
+        self.menu.add_command(label="접힌 위젯 크기…",command=lambda:r.after_idle(self.size_dialog))
         self.menu.add_command(label="접힌 위젯 투명도…",command=self.transparency_dialog)
         self.menu.add_separator()
         for key,label in (("left","왼쪽 아래로"),("right","오른쪽 아래로")):
@@ -174,6 +176,8 @@ class Dock:
         self.windows = {}
         self.dragging = self.pressed = None
         self.targets = {}
+        self.anim = {}
+        self.preview = None
         self.height = 0
         self.default()
         try:
@@ -256,11 +260,20 @@ class Dock:
         menu.add_separator()
         menu.add_command(label="꺼진 위젯 모두 켜기",state="normal" if available else "disabled",
                          command=lambda:self.start_widgets("widgets",available))
+        menu.add_command(label="위젯 모두 끄기",state="normal" if active-set(self.pending) else "disabled",
+                         command=self.stop_widgets)
 
     def start_widgets(self, key, selected):
         if self.launch(key):
             for item in selected:
                 self.watch(item,True)
+
+    def stop_widgets(self):
+        # 한꺼번에 끄는 것은 잠깐 치우는 것이라, 다음 로그인 때 켤 선택은 그대로 둔다.
+        running = self.running_widgets()
+        for key in self.order:
+            if key in running:
+                self.toggle_widget(key,False,keep=True)
 
     def remember(self,key,wanted):
         path = CONF.with_name("startup.json")
@@ -279,23 +292,24 @@ class Dock:
         temp.write_text(json.dumps({"checked":sorted(checked)}),encoding="utf8")
         os.replace(temp,path)
 
-    def watch(self,key,wanted,remaining=40):
+    def watch(self,key,wanted,remaining=40,keep=False):
         from tkinter import messagebox
         self.pending[key] = wanted
         if (key in self.running_widgets()) == wanted:
             self.pending.pop(key,None)
             try:
-                self.remember(key,wanted)
+                if not keep:
+                    self.remember(key,wanted)
             except OSError:
                 messagebox.showwarning("위젯 관리","다음 로그인에 사용할 선택을 저장하지 못했습니다.",parent=self.root)
         elif remaining:
-            self.root.after(250,lambda:self.watch(key,wanted,remaining-1))
+            self.root.after(250,lambda:self.watch(key,wanted,remaining-1,keep))
         else:
             self.pending.pop(key,None)
             if not wanted:
                 messagebox.showwarning("위젯 관리","위젯이 아직 열려 있습니다. 진행 중인 작업이나 설정 창을 확인해 주세요.",parent=self.root)
 
-    def toggle_widget(self,key,wanted):
+    def toggle_widget(self,key,wanted,keep=False):
         from tkinter import messagebox
         if key in self.pending:
             return
@@ -324,7 +338,7 @@ class Dock:
         except (OSError,ValueError):
             messagebox.showwarning("위젯 관리","해당 위젯의 실행 경로를 확인하지 못해 종료하지 않았습니다.",parent=self.root)
             return
-        self.watch(key,False)
+        self.watch(key,False,keep=keep)
 
     def launch(self, key):
         from tkinter import messagebox
@@ -439,6 +453,54 @@ class Dock:
         entry.focus_force()
         entry.selection_range(0,"end")
 
+    def size_dialog(self):
+        from tkinter import ttk
+        existing = getattr(self, "size_editor", None)
+        if existing and existing.winfo_exists():
+            existing.lift()
+            return
+        path = CONF.with_name("size.txt")
+        try:
+            original = int(path.read_text(encoding="ascii").split(":",1)[1])
+        except (OSError, ValueError, IndexError):
+            original = 100
+        original = original if 70 <= original <= 200 else 100
+        win = self.size_editor = tk.Toplevel(self.root)
+        win.title("접힌 위젯 크기")
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        box = ttk.Frame(win, padding=16)
+        box.pack()
+        ttk.Label(box, text="접힌 위젯 크기", font=("맑은 고딕", 11, "bold")).pack(anchor="w")
+        row = ttk.Frame(box)
+        row.pack(pady=(12, 6))
+        value = tk.IntVar(win, original)
+        text = tk.StringVar(win, f"{original}%")
+        ttk.Scale(row, from_=70, to=200, length=round(212*self.unit), value=original,
+                  command=lambda v:(value.set(5*round(float(v)/5)), text.set(f"{value.get()}%"))).pack(side="left")
+        ttk.Label(row, textvariable=text, width=5, anchor="e").pack(side="left", padx=(10,0))
+        hint = ttk.Label(box, text="적용을 누르면 접힌 위젯이 모두 이 크기가 됩니다.")
+        hint.pack(anchor="w")
+        footer = ttk.Frame(box)
+        footer.pack(fill="x", pady=(14, 0))
+        def apply():
+            try:
+                path.parent.mkdir(parents=True,exist_ok=True)
+                temp = path.with_suffix(".tmp")
+                temp.write_text(f"{uuid.uuid4().hex}:{value.get()}", encoding="ascii")
+                os.replace(temp,path)
+            except OSError:
+                hint.configure(text="설정을 저장하지 못했습니다. 다시 시도하세요.")
+        ttk.Button(footer,text="닫기",command=win.destroy).pack(side="right")
+        ttk.Button(footer,text="적용",command=apply).pack(side="right",padx=5)
+        win.bind("<Escape>",lambda e:win.destroy())
+        win.update_idletasks()
+        l,t,r,b = workarea(self.x,self.bottom-1)
+        w,h = win.winfo_reqwidth(),win.winfo_reqheight()
+        x = min(r-w-16,max(l+12,self.x))
+        y = max(t+12,min(b-h-52,self.bottom-self.height-h-55))
+        win.geometry(f"+{x}+{y}")
+
     def order_dialog(self):
         if self.editor is not None and self.editor.winfo_exists():
             self.editor.lift()
@@ -537,8 +599,53 @@ class Dock:
         self.dragging = None
         self.store()
 
+    def slot(self, key):
+        """끌고 있는 위젯이 정렬판 가까이에 있으면, 끼워 넣을 순서를 돌려준다."""
+        h,w,hh = self.windows[key]
+        x,y = rect(h)[:2]
+        others = [k for k in self.order if k in self.windows and k not in self.free and k != key]
+        width = max([w]+[self.windows[k][1] for k in others])
+        height = sum(self.windows[k][2]+self.gap for k in others)+hh
+        m = round(48*self.unit)
+        top = self.bottom-height
+        if not (x < self.x+self.grip+self.gap+width+m and x+w > self.x-m and y < self.bottom+m and y+hh > top-m):
+            return None
+        edge, index = top, 0
+        for k in others:
+            if y+hh/2 > edge+self.windows[k][2]/2:
+                index += 1
+            edge += self.windows[k][2]+self.gap
+        order = [k for k in self.order if k != key]
+        at = order.index(others[index]) if index < len(others) else (order.index(others[-1])+1 if others else 0)
+        order.insert(at,key)
+        return tuple(order)
+
+    def glide(self, h, point):
+        if h in self.anim and self.anim[h][1] == point:
+            return
+        start = rect(h)[:2]
+        if start == point:
+            self.anim.pop(h,None)
+            return
+        running = bool(self.anim)
+        self.anim[h] = (start, point, time.monotonic())
+        if not running:
+            self.tick()
+
+    def tick(self):
+        for h,(start,end,since) in list(self.anim.items()):
+            t = min(1.0,(time.monotonic()-since)/0.18)
+            ease = 1-(1-t)**3
+            move(h, start[0]+(end[0]-start[0])*ease, start[1]+(end[1]-start[1])*ease)
+            if t >= 1:
+                del self.anim[h]
+        if self.anim:
+            self.root.after(12,self.tick)
+
     def layout(self):
-        keys = [k for k in self.order if k in self.windows and k not in self.free]
+        order = self.preview or self.order
+        keys = [k for k in order if k in self.windows and
+                (self.preview is not None if k == self.pressed else k not in self.free)]
         gap = self.gap
         width = max((self.windows[k][1] for k in keys),default=0)
         height = sum(self.windows[k][2] for k in keys)+gap*(len(keys)-1) if keys else round(28*self.unit)
@@ -571,8 +678,13 @@ class Dock:
             h,w,hh = self.windows[key]
             point = self.x+self.grip+gap,y
             self.targets[key] = point
-            if key != self.pressed and rect(h)[:2] != point:
+            if key == self.pressed:
+                self.anim.pop(h,None)
+            elif self.dragging:
+                self.anim.pop(h,None)
                 move(h,*point)
+            else:
+                self.glide(h,point)
             y += hh+gap
 
     def poll(self):
@@ -595,14 +707,24 @@ class Dock:
         if down and not self.pressed:
             h = u.GetAncestor(u.WindowFromPoint(W.POINT(*cursor())),2)
             self.pressed = next((k for k,(handle,_,_) in now.items() if handle==h),None)
+        if self.pressed and down and self.pressed in now:
+            preview = self.slot(self.pressed)
+            if preview != self.preview:
+                self.preview = preview
+                self.bar.configure(bg=self.hover if preview else self.background)
+                changed = True
         if self.pressed and not down:
             key,self.pressed = self.pressed,None
-            if key in now and key in self.targets:
-                x,y = rect(now[key][0])[:2]
-                a,b = self.targets[key]
-                if max(abs(x-a),abs(y-b)) > self.gap:
+            self.preview = None
+            self.bar.configure(bg=self.background)
+            if key in now:
+                order = self.slot(key)
+                if order:
+                    self.order = order
+                    self.free.discard(key)
+                else:
                     self.free.add(key)
-                    self.store()
+                self.store()
             changed = True
         if changed or (now and not down):
             self.layout()
