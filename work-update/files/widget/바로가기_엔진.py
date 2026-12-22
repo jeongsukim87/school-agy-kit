@@ -168,9 +168,10 @@ def ensure_chrome(site, minimized=False):
 
 
 def pick_page(ctx, site):
-    for pg in ctx.pages:
-        if any(k in pg.url for k in SITES[site]["match"]):
-            return pg
+    for k in SITES[site]["match"]:           # 앞에 적은 것부터 — 에듀파인(klef) 탭이 있으면 업무포털 탭보다 먼저
+        for pg in ctx.pages:
+            if k in pg.url:
+                return pg
     return ctx.pages[0] if ctx.pages else None
 
 
@@ -439,6 +440,19 @@ def edufine_session_ok(page, urls):
         return False
 
 
+def portal_open(E, ctx):
+    """[업무포털] — 업무포털 탭을 앞으로. 로그인이 풀렸으면 인증서로 다시 들어간다. 보고 있던 에듀파인 탭은 건드리지 않는다."""
+    page = next((g for g in ctx.pages if "eduptl" in g.url), None) \
+        or next((g for g in ctx.pages if g.url in ("about:blank", "chrome://newtab/", "chrome://new-tab-page/")), None) or ctx.new_page()
+    page.set_default_timeout(30_000)
+    page.on("dialog", E.on_dialog)
+    E.grant_local_network(ctx)
+    step("로그인 확인 중")
+    cfg, pw = cfg_and_pw()
+    E.login(page, cfg["cert_name"], pw)      # 이미 로그인돼 있으면 첫 화면에서 바로 끝난다
+    to_front_sync(page)
+
+
 def edufine_cmd(cmd, launch_ok):
     from playwright.sync_api import sync_playwright
     site = "edufine"
@@ -450,6 +464,10 @@ def edufine_cmd(cmd, launch_ok):
     with sync_playwright() as p:
         browser = connect_sync(p, SITES[site]["port"])
         ctx = browser.contexts[0]
+        if cmd == "portal":
+            portal_open(E, ctx)
+            print("READY", flush=True)
+            return
         page = pick_page(ctx, site) or ctx.new_page()
         page.set_default_timeout(30_000)
         if cmd == "warm":

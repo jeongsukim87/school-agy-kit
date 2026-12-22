@@ -41,7 +41,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from net_kind import net_kind  # noqa: E402  랜선/와이파이 구분
 import teacher_config  # noqa: E402  설정 폴더를 클로드 앱·시작프로그램이 같은 곳으로 보게 (teacher_config._find_config_dir)
 ENGINE = HERE / "바로가기_엔진.py"
 SETUP = HERE / "바로가기_설정.py"
@@ -69,7 +68,8 @@ BAR_FG = {   # 밝은 바탕용 글자색 → 검은 바탕에서 읽히는 밝�
 
 def bar_color(c):
     return BAR_FG.get(c, c)
-BTNS = [("나이스", "neis", "open", "#1b6fb5"), ("에듀파인", "edufine", "main", "#2f7d4f"),
+BTNS = [("업무포털", "edufine", "portal", "#0e7490"),       # 에듀파인과 같은 크롬·같은 로그인, 탭만 따로
+        ("나이스", "neis", "open", "#1b6fb5"), ("에듀파인", "edufine", "main", "#2f7d4f"),
         ("문서등록대장", "edufine", "open", "#8a5a2b"), ("공람", "edufine", "cnrs", "#6b4fb5"),
         ("검수", "inspect", "check", "#d63a30"), ("복무", "bokmu", "form", "#c2417a"),
         ("출장", "trip", "form", "#0f7c8c"), ("품의", "punui", "form", "#8a6d00"),
@@ -448,7 +448,7 @@ class Widget:
         rows = [tk.Frame(body, bg=self.bar_bg) for _ in range(2)]
         for r in rows:
             r.pack(anchor="w")
-        half = (len(BTNS) + 1) // 2
+        half = len(BTNS) // 2      # 윗줄 6개 · 아랫줄 6개 — [복무]는 아랫줄 맨 앞 (12/22 선생님 요청)
         for i, (text, site, cmd, color) in enumerate(BTNS):
             b = tk.Label(rows[0 if i < half else 1], text=text, bg=self.bar_bg, fg=bar_color(color), font=("Malgun Gothic", 9, "bold"),
                          padx=8, pady=4, cursor="hand2")
@@ -483,20 +483,10 @@ class Widget:
         self.root.after(50, self.round_corners)
         for w in (fr, grip, body, *rows, self.status, self.kwbox):
             self.bind_move(w)
-        # 접속 방식 «업무망 ▾ / EVPN ▾» — 맨 왼쪽 (12/13 코덱스판 메뉴를 12/22 최신판에 합침)
+        # 접속 방식은 «자동» 이라 막대에는 안 보인다. 고정은 오른쪽 클릭 → 접속 방식 (12/22)
         self.net_choice = tk.StringVar(value="")
-        self.net_label = tk.Label(fr, bg=self.bar_bg, font=("Malgun Gothic", 9, "bold"), padx=6, pady=4, cursor="hand2")
-        self.net_label.pack(side="left", after=grip)
-        self.net_menu = tk.Menu(self.root, tearoff=0, font=("Malgun Gothic", 9))
-        self.net_items(self.net_menu)
-        self.net_menu.add_separator()
-        self.net_menu.add_command(label="위젯의 EVPN 사용 종료", command=self.net_stop)
-        self.bind_move(self.net_label, lambda e: self.net_menu.tk_popup(
-            self.net_label.winfo_rootx(), self.net_label.winfo_rooty() + self.net_label.winfo_height()))
-        self.net_label.bind("<Enter>", lambda e: self.net_label.configure(bg=self.hover_bg))
-        self.net_label.bind("<Leave>", lambda e: self.net_label.configure(bg=self.bar_bg))
         self.net_show(st.get("connection_mode"))
-        for w in (fr, grip, body, *rows, self.status, self.net_label, *self.buttons.values()):
+        for w in (fr, grip, body, *rows, self.status, *self.buttons.values()):
             w.bind("<Button-3>", self.menu)
 
         self.m = tk.Menu(self.root, tearoff=0, font=("Malgun Gothic", 9))
@@ -985,8 +975,6 @@ class Widget:
             self.come_back()
             k.SetEvent(wt.HANDLE(self.ev_ack))
         self.ticks += 1
-        if self.ticks % 12 == 0 and self.net_mode == "auto":      # 5초쯤마다 — 랜선을 꽂거나 뺐는지
-            self.net_paint()
         if self.ticks % GUARD_EVERY == 0 and not self.dragging:
             self.keep_visible()
         self.root.after(400, self.tick)
@@ -1071,26 +1059,10 @@ class Widget:
             menu.add_radiobutton(label=label, variable=self.net_choice, value=value, command=self.net_select)
 
     def net_show(self, mode):
-        """고른 접속 방식을 엔진에 넘기고 막대 왼쪽 글자를 맞춘다. 고른 적이 없으면 «자동»."""
+        """고른 접속 방식을 엔진에 넘긴다. 고른 적이 없으면 «자동» (랜선 = 바로, 와이파이 = EVPN)."""
         self.net_mode = mode if mode in ("direct", "evpn") else "auto"
         ENV["NEIS_WIDGET_CONNECTION"] = self.net_mode
         self.net_choice.set(self.net_mode)
-        self.net_paint()
-
-    def net_paint(self):
-        """자동일 때는 지금 랜선인지 와이파이인지 보고 글자를 바꾼다 (랜선을 꽂거나 빼면 따라 바뀐다)."""
-        shown = self.net_mode
-        if shown == "auto":
-            kind = net_kind()
-            if kind == "none" and self.net_label.cget("text"):
-                return                                    # 잠깐 끊긴 것 — 글자를 그대로 둔다
-            shown = "evpn" if kind == "wifi" and cfg().get("widget_evpn") is not False else "direct"
-        text = "EVPN ▾" if shown == "evpn" else "업무망 ▾"
-        if self.net_label.cget("text") == text:
-            return
-        color = "#f0b35e" if shown == "evpn" else "#7ed0b4"
-        self.net_label._original_color = color
-        self.net_label.configure(text=text, fg=self.readable(color) if hasattr(self, "chip") else color)
 
     @staticmethod
     def net_has_evpn():
@@ -1120,20 +1092,6 @@ class Widget:
         self.net_show(new)
         self.say({"auto": "랜선이면 바로, 와이파이면 EVPN으로 접속해요", "evpn": "단추를 누르면 필요할 때 EVPN에 연결해요",
                   "direct": "EVPN 없이 업무망으로 바로 접속해요"}[new])
-
-    def net_stop(self):
-        """위젯이 붙인 EVPN 만 끊는다. 선생님이 직접 켠 것은 그대로 둔다 (그건 오른쪽 클릭 «EVPN 끊기»)."""
-        if self.busy:
-            self.say("진행 중인 작업이 끝난 뒤 눌러 주세요", "#c0392b", 6000)
-            return
-        try:
-            ours = json.loads((BASE / "widget_vpn.json").read_text(encoding="utf-8")).get("we_connected")
-        except Exception:
-            ours = False
-        if ours:
-            self.vpn_down()
-        else:
-            self.say("위젯이 연결한 EVPN이 없어요", INK, 5000)
 
     def vpn_up(self):
         """나이스·에듀파인 작업 전에 부른다. (True, "") 이면 가도 됨, (False, 이유) 면 멈춘다."""
@@ -2126,6 +2084,11 @@ class Widget:
             self.kw_labels[kw] = lb
             if hasattr(self, "bar_percent"):
                 self.resize_part(lb)
+        # Tk 는 마지막 글자를 지워도 빈 틀을 줄이지 않는다 → 키워드가 없으면 틀째 뺀다 (12/22: 꺼도 그만큼 벌어져 있었다)
+        if self.kw_labels:
+            self.kwbox.pack(side="left", fill="y", after=self.buttons["문서등록대장"])
+        else:
+            self.kwbox.pack_forget()
         self.kw_paint()
 
     def kw_new(self, kw):
