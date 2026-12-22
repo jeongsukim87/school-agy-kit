@@ -734,5 +734,10 @@ if __name__ == "__main__":
     kernel.CreateMutexW.restype = W.HANDLE
     lock = kernel.CreateMutexW(None,False,"Local\\SchoolWidgetDock")
     if kernel.GetLastError() != 183:
+        # 프로그램 전체에 건다 — 스레드에만 걸면 배율이 다른 확장 화면에서 메뉴의 보이는 줄과 눌리는 줄이 어긋난다
+        try:
+            C.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError,OSError):
+            pass
         u.SetThreadDpiAwarenessContext(C.c_void_p(-2))
         Dock().root.mainloop()

@@ -162,6 +162,18 @@ def fit_on_screen(x, y, w, h):
     return max(a.left, min(x, a.right - w)), max(a.top, min(y, a.bottom - h))
 
 
+def work_area(x, y, w, h):
+    """그 자리에서 가장 가까운 모니터의 작업 영역 (왼쪽, 위, 오른쪽, 아래). 확장 화면은 왼쪽이 음수일 수 있다. 모르면 None."""
+    u = ctypes.windll.user32
+    u.MonitorFromRect.restype = wt.HMONITOR
+    hm = u.MonitorFromRect(ctypes.byref(wt.RECT(x, y, x + w, y + h)), 2)
+    mi = _MONITORINFO(cbSize=ctypes.sizeof(_MONITORINFO))
+    if not hm or not u.GetMonitorInfoW(wt.HMONITOR(hm), ctypes.byref(mi)):
+        return None
+    a = mi.rcWork
+    return a.left, a.top, a.right, a.bottom
+
+
 def _kernel32():
     k = ctypes.windll.kernel32
     k.CreateMutexW.restype = k.CreateEventW.restype = k.OpenEventW.restype = wt.HANDLE
@@ -406,6 +418,11 @@ def date_picker(parent, var, bg, on_pick=None):
 class Widget:
     def __init__(self):
         # Tk가 96 DPI로 그린 글자를 Windows가 다시 늘리지 않게 한다.
+        # 프로그램 전체에 건다 — 스레드에만 걸면 배율이 다른 확장 화면에서 오른쪽 클릭 메뉴의 보이는 줄과 눌리는 줄이 어긋난다 (12/22 실측)
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
         try:
             ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-2))
         except AttributeError:
@@ -1126,8 +1143,9 @@ class Widget:
         if previous is not None and previous.winfo_exists():
             previous.destroy()
         if cmd == "form":
-            self.click(site, cmd, text)
+            self.open_form(site, lambda: self.click(site, cmd, text))
             return
+        self.hide_forms()
 
         tip, frame = self.popup(f"‘{text}’ 작업을 실행할까요?")
         self._pending_action = tip
@@ -1150,6 +1168,34 @@ class Widget:
         tip.protocol("WM_DELETE_WINDOW", finish)
         self.place_tip(tip)
         cancel.focus_set()
+
+    def hide_forms(self, keep=None):
+        """열려 있는 입력창을 숨긴다 (적던 내용은 남는다)."""
+        forms = self.__dict__.setdefault("_forms", {})
+        for name, (tip, _) in list(forms.items()):
+            if not tip.winfo_exists():
+                del forms[name]
+            elif name != keep and tip.state() != "withdrawn":
+                tip.withdraw()
+                forms[name] = (tip, time.time())
+
+    def open_form(self, name, build):
+        """입력창(복무·출장·품의…)은 한 번에 하나만 보인다. 다른 단추를 누르면 앞 창은 숨고, 그 단추를 다시 누르면 적던 그대로 나온다.
+        숨긴 지 10분이 넘었으면 새로 연다 — 날짜·시각이 옛것인 채 올라가지 않게."""
+        self.hide_forms(keep=name)
+        tip, hidden = self._forms.get(name, (None, 0))
+        if tip is not None:
+            if tip.state() != "withdrawn" or time.time() - hidden < 600:
+                tip.deiconify()
+                self.place_tip(tip)
+                tip.lift()
+                return
+            tip.destroy()
+            del self._forms[name]
+        self._last_popup = None
+        build()
+        if self._last_popup is not None:
+            self._forms[name] = (self._last_popup, 0)
 
     def click(self, site, cmd, text):
         if self.busy:
@@ -1268,7 +1314,7 @@ class Widget:
         try:
             pc = json.loads(POSTER_CFG.read_text(encoding="utf-8"))
         except Exception:
-            self.say("포스터 올리기 설정이 없어요 (poster_drive.json)", "#c0392b", 7000)
+            self.say("포스터 폴더가 아직 연결 안 됐어요 — AI에게 «포스터 드라이브 설정해 줘»라고 해 주세요", "#c0392b", 7000)
             return
         exts = (".png", ".pdf", ".jpg", ".jpeg")
         out_dir = Path(pc.get("output_dir") or "")
@@ -1997,7 +2043,7 @@ class Widget:
 
     # ── 작은 창 ──
     def popup(self, text):
-        tip = tk.Toplevel(self.root)
+        tip = self._last_popup = tk.Toplevel(self.root)
         tip.overrideredirect(True)
         tip.attributes("-topmost", True)
         fr = tk.Frame(tip, bg=BG, highlightbackground=LINE, highlightthickness=2)
@@ -2008,14 +2054,21 @@ class Widget:
         return tip, fr
 
     def place_tip(self, tip):
-        """작은 창은 위젯 가운데 바로 아래 (한쪽으로 치우치지 않게). 밑에 자리가 없으면 위젯 위로."""
+        """작은 창은 위젯이 있는 모니터 안에서 위젯을 가리지 않는 자리에: 바로 아래 → 위 → 오른쪽 → 왼쪽. 다 안 되면 화면 안으로만."""
         tip.update_idletasks()
         w, h = tip.winfo_reqwidth(), tip.winfo_reqheight()
-        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        x = min(max(0, self.root.winfo_x() + self.root.winfo_width() // 2 - w // 2), sw - w)
-        y = self.root.winfo_y() + self.root.winfo_height() + 6
-        if y + h > sh - 56:
-            y = max(0, self.root.winfo_y() - h - 6)
+        rx, ry, rw, rh = self.root.winfo_x(), self.root.winfo_y(), self.root.winfo_width(), self.root.winfo_height()
+        left, top, right, bottom = work_area(rx, ry, rw, rh) or (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight() - 56)
+        x = max(left, min(rx + rw // 2 - w // 2, right - w))
+        y = max(top, min(ry + rh // 2 - h // 2, bottom - h))
+        if ry + rh + 6 + h <= bottom:
+            y = ry + rh + 6
+        elif ry - h - 6 >= top:
+            y = ry - h - 6
+        elif rx + rw + 6 + w <= right:
+            x = rx + rw + 6
+        elif rx - w - 6 >= left:
+            x = rx - w - 6
         tip.geometry("+%d+%d" % (x, y))
 
     def confirm(self, text, ok_label, on_ok):
