@@ -14,7 +14,7 @@ description: 한 달 학생 출결을 나이스와 맞추고 일마감·월마�
 
 | 단계 | 명령 | 통과 기준 |
 |---|---|---|
-| 1 맞추기 | `.\.venv\Scripts\python.exe -X utf8 verify_attendance.py 2026-10-01 2026-10-31` (빠짐만 있으면 «나이스출결» 흐름에서 누락분만 수정 후 다시 대조. main.py는 과거 시작일부터 오늘까지 처리하므로 다른 건이 섞이면 일괄 실행 금지) | «전부 일치합니다». 분류다름·교시다름·추가가 남으면 **마감하지 말고** 선생님께 보여드린다 |
+| 1 맞추기 | `.\.venv\Scripts\python.exe -X utf8 verify_attendance.py 2026-10-01 2026-10-31` (빠짐만 있으면 «나이스출결» 흐름에서 누락분만 수정 후 다시 대조. main.py는 과거 시작일부터 오늘까지 처리하므로 다른 건이 섞이면 일괄 실행 금지) | «전부 일치합니다». 분류다름·교시다름·추가·못읽음이 남으면 **마감하지 말고** 선생님께 보여드린다. «직접확인»만 남았으면 선생님이 나이스에서 확인했다고 답한 뒤 진행한다 |
 | 2 마감+받기 | `.\.venv\Scripts\python.exe -X utf8 month_close.py 2026-10 --close --download` | RESULT_JSON `ok:true` · 월마감 «마감됨» · 파일 2개 |
 | 3 근태 보기 | `.\.venv\Scripts\python.exe -X utf8 geuntae.py 2026-10` | 개인정보를 가린 추가 줄 수와 변경 내용을 보여 주고 «예»를 받는다 |
 | 4 근태 쓰기 | `.\.venv\Scripts\python.exe -X utf8 geuntae.py 2026-10 --write` | «✅ … 모두 머리글과 맞습니다» |

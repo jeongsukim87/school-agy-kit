@@ -5,15 +5,15 @@ description: "/점검 · ‹뭐가 되고 뭐가 안 돼?›·‹점검해 줘�
 
 # 점검
 
-1. Windows PowerShell에서 이 스킬 옆의 [점검.ps1](./점검.ps1)을 실행한다. 작업 폴더를 이미 알면 `-Root`에 그 폴더를 넘긴다. 기본 12개 항목만 확인한다. 선택(있는 분만) 항목인 Node.js와 코덱스는 검사하거나 미설치·로그인 경고를 붙이지 않는다. 연결을 직접 요청한 경우에만 2-5장을 안내한다.
+1. Windows PowerShell에서 이 스킬 옆의 [점검.ps1](./점검.ps1)을 실행한다. 작업 폴더를 이미 알면 `-Root`에 그 폴더를 넘긴다. 기본 12개 항목만 확인한다. 선택(있는 분만) 항목인 Node.js와 코덱스는 검사하거나 미설치·로그인 경고를 붙이지 않는다. 연결을 직접 요청한 경우에만 선택 2장을 안내한다.
 2. 스크립트가 출력한 표를 그대로 보여 준다.
 3. ⬜, 🔑 또는 ⚠️가 나온 칸마다 아래에서 맞는 장과 선생님이 할 말 또는 직접 할 일을 한 줄로 붙인다.
 4. ❔ 확인 못 함은 확인 명령의 실패, 시간 초과 또는 예상 밖 출력 등으로 상태를 판정할 수 없었다는 뜻이다. «안티 안에서는 확인이 막힐 수 있어요. 바깥 PowerShell 에서 점검.ps1 을 직접 돌려 보세요.»
 
-시작 메뉴에서 **Windows PowerShell**을 검색해 열고, 바탕화면의 `obsidian`이 작업 폴더라면 아래 두 줄을 차례로 실행한다. 첫 줄이 실패하면 둘째 줄을 실행하지 말고 탐색기에서 실제 업무 폴더를 열어 주소창에 `powershell`을 입력한다. 다른 작업 폴더를 쓰면 첫 줄의 위치를 바꾼다.
+시작 메뉴에서 **Windows PowerShell**을 검색해 열고, 바탕화면의 `Anti_obsidian`이 작업 폴더라면 아래 두 줄을 차례로 실행한다. 첫 줄이 실패하면 둘째 줄을 실행하지 말고 탐색기에서 실제 업무 폴더를 열어 주소창에 `powershell`을 입력한다. 다른 작업 폴더를 쓰면 첫 줄의 위치를 바꾼다.
 
 ```powershell
-Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\obsidian"
+Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\Anti_obsidian"
 & "$env:USERPROFILE\.gemini\config\plugins\school-basic\skills\점검\점검.ps1" -Root (Get-Location).Path
 ```
 
@@ -26,7 +26,7 @@ Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\obsidian"
 | 크롬 | 2-2장 · «크롬 설치하는 법 알려 줘» |
 | Git, 깃허브 로그인 | 2-8장 · «깃허브 연결 준비해 줘» 또는 «깃허브 로그인 창 열어 줘» |
 | uv | 2-2장 · «키트에 필요한 uv 준비해 줘» |
-| agy | 선택 4장 · «안티 명령 연결해 줘» |
+| agy | 2-2장 · «안티 명령(agy) 연결해 줘» |
 | agy 플러그인 수 | 2-2장 · «키트 플러그인 다시 확인해 줘» |
 | agy MCP 수 | 2-3장 · «구글 MCP 연결 확인해 줘» |
 | 리모트 | 3-7장 · «내 컴퓨터에서 리모트 켜는 법 알려 줘» |

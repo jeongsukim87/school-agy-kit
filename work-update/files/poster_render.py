@@ -18,7 +18,8 @@ def main():
     html = Path(sys.argv[1]).resolve()
     out_dir = Path(json.loads(CONFIG_FILE.read_text(encoding="utf-8"))["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    base = out_dir / sys.argv[2]
+    name = sys.argv[2]                       # with_suffix 는 «10.23종료» 의 점 뒤를 잘라 낸다 → 끝에 붙인다
+    png, pdf = out_dir / (name + ".png"), out_dir / (name + ".pdf")
 
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -29,12 +30,12 @@ def main():
         pg = b.new_page(viewport={"width": 794, "height": 1123}, device_scale_factor=2)
         pg.goto(html.as_uri())
         pg.wait_for_timeout(500)
-        pg.screenshot(path=str(base.with_suffix(".png")), full_page=False)
-        pg.pdf(path=str(base.with_suffix(".pdf")), width="210mm", height="297mm",
+        pg.screenshot(path=str(png), full_page=False)
+        pg.pdf(path=str(pdf), width="210mm", height="297mm",
                print_background=True, margin={"top": "0", "right": "0", "bottom": "0", "left": "0"})
         b.close()
-    print(base.with_suffix(".png"))
-    print(base.with_suffix(".pdf"))
+    print(png)
+    print(pdf)
 
 
 if __name__ == "__main__":

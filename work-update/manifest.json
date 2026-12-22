@@ -3,8 +3,10 @@
   "files": [
     {
       "path": "bokmu_split.py",
-      "sha256": "630766f7ed427f1f59965b24cb6590c08629afed7deaa91d58399301a1388e10",
-      "replaces": []
+      "sha256": "8b2b24ddc25c0d72b3d0e9465c16b8be293a650afdac1d4f4163574e5ef30cb1",
+      "replaces": [
+        "630766f7ed427f1f59965b24cb6590c08629afed7deaa91d58399301a1388e10"
+      ]
     },
     {
       "path": "drive_upload.py",
@@ -52,9 +54,10 @@
     },
     {
       "path": "main_chuljang.py",
-      "sha256": "602c639568b07f9fa6b867217338a47761d27453a4102159309ac4aae87c3f19",
+      "sha256": "4543ab5f24998c2568eef3a10943fff8096c6ee5a1fdf4e1088359318b7fa3bb",
       "replaces": [
-        "a15408074bce8b6912781487ce629490dde28dc75996c05bbfd668404ea611bc"
+        "a15408074bce8b6912781487ce629490dde28dc75996c05bbfd668404ea611bc",
+        "602c639568b07f9fa6b867217338a47761d27453a4102159309ac4aae87c3f19"
       ]
     },
     {
@@ -66,8 +69,10 @@
     },
     {
       "path": "poster_render.py",
-      "sha256": "029f0a3a7432666453b4b0d67dc89b7962cfda819d456eddede6653b726415c3",
-      "replaces": []
+      "sha256": "479409c6825abc611a116786ec481af7741d587b92b2716bd1673baa517105dc",
+      "replaces": [
+        "029f0a3a7432666453b4b0d67dc89b7962cfda819d456eddede6653b726415c3"
+      ]
     },
     {
       "path": "teacher_config.py",
@@ -131,9 +136,10 @@
     },
     {
       "path": "widget/시트연동.py",
-      "sha256": "af3e491947e75688ff732fe9d5d52c8b671b5d8ba8fcdebc1e1eb9a7813d2b66",
+      "sha256": "d45299720882ab35e92cd855cee4dcd1875fddd8ec627b819723718903de4b2b",
       "replaces": [
-        "16549f46b1a7a1472fb26206ef4f57abe0a4eaeb2f955dd586533da7351c058a"
+        "16549f46b1a7a1472fb26206ef4f57abe0a4eaeb2f955dd586533da7351c058a",
+        "af3e491947e75688ff732fe9d5d52c8b671b5d8ba8fcdebc1e1eb9a7813d2b66"
       ]
     },
     {
@@ -147,6 +153,20 @@
       "path": "widget/net_kind.py",
       "sha256": "4a05d62171c1bb2dd9b1b6348eb8dfc613e49f1afe0dc587520c0067d7c6341a",
       "replaces": []
+    },
+    {
+      "path": "main.py",
+      "sha256": "9e08aba96a20e042bf67bdfe67f34d7fbccee8451f533b7a05fb97d67c28278e",
+      "replaces": [
+        "7d240798fb194120877557101feb71bc7525022f0443880ea719582da85ef967"
+      ]
+    },
+    {
+      "path": "verify_attendance.py",
+      "sha256": "d7857642ffd18206546cb9a07a898ed052468fe8d05f5f6972823903f82d27dc",
+      "replaces": [
+        "6719833c63b5ff18938b50d52dc9eea526cee0cf0f19b145639f1737a22b2e6b"
+      ]
     }
   ]
 }

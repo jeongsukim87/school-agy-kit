@@ -26,6 +26,9 @@ def parse_day(text: str, base: date) -> date:
         y, m, d = map(int, parts)
     elif len(parts) == 2:
         y, (m, d) = base.year, map(int, parts)
+        # 12월에 시작해 1월까지 이어질 때 «1/1» 은 다음 해다. 몇 달 뒤까지만 그렇게 본다 (시작 며칠 전을 적은 것은 올해)
+        if (m, d) < (base.month, base.day) and (date(y + 1, m, 1) - base).days <= 180:
+            y += 1
     elif len(parts) == 1:
         y, m, d = base.year, base.month, int(parts[0])
     else:

@@ -306,5 +306,13 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except Exception as e:
-        print("앗, " + (str(e) if isinstance(e, RuntimeError) else "시트 작업을 못 했어요: %s" % type(e).__name__))
+        if isinstance(e, RuntimeError):
+            msg = str(e)
+        elif isinstance(e, teacher_config.ConfigMissingError):
+            msg = "아직 기본 설정이 없어요 — 연수자료 2-5(업무포털 자동 접속)를 먼저 해 주세요"
+        elif type(e).__name__ == "RefreshError":
+            msg = "구글 로그인이 풀렸어요 — 연수자료 2-3(구글 연결)에서 다시 로그인해 주세요"
+        else:
+            msg = "시트 작업을 못 했어요 (%s) — 인터넷 연결과 구글 로그인을 확인해 주세요" % type(e).__name__
+        print("앗, " + msg)
         sys.exit(1)

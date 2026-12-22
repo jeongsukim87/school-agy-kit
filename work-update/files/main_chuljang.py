@@ -84,7 +84,7 @@ async def set_date(page: Page, loc, key: str, value: str, tries: int = 3):
 
 
 async def fill_trip_form(page: Page, dialog, d: date, end_d: date, start_hm: str, end_hm: str,
-                         place: str, purpose: str, contact: str, no_pay: bool, kind: str):
+                         place: str, purpose: str, contact: str, no_pay: bool, kind: str, dry_run: bool = False):
     start_hm, end_hm = B.round_to_step(start_hm), B.round_to_step(end_hm)
     sh, sm = start_hm.split(":")
     eh, em = end_hm.split(":")
@@ -150,8 +150,10 @@ async def fill_trip_form(page: Page, dialog, d: date, end_d: date, start_hm: str
     # 8) 마지막 확인 — 안쪽 값으로. 하나라도 다르면 승인요청 전에 멈춘다
     m = await model(page)
     if m is None:
-        print("⚠️  나이스 안쪽 값을 읽지 못해 화면 글자만 믿고 갑니다")
-        return None
+        if dry_run:
+            print("⚠️  나이스 안쪽 값을 읽지 못했습니다. 채운 화면 그림을 눈으로 확인하세요.")
+            return None
+        raise RuntimeError("나이스 안쪽 값을 읽지 못해 제대로 들어갔는지 확인할 수 없습니다 — 승인요청을 누르지 않고 멈춥니다")
     bad = []
     if kind not in (await kind_box.get_attribute("aria-label") or ""):
         bad.append("출장종류")
@@ -221,7 +223,8 @@ async def run(args):
             dialog = await open_trip_modal(page)
             print("✅  출장신청 창 진입")
             m = await fill_trip_form(page, dialog, d, end_d, args.start, args.end,
-                                     args.place, args.purpose, contact, args.no_pay, TRIP_KINDS[args.kind])
+                                     args.place, args.purpose, contact, args.no_pay, TRIP_KINDS[args.kind],
+                                     dry_run=args.dry_run)
             span = f"{d}" if d == end_d else f"{d}~{end_d}"
             print(f"✅  입력 완료: {TRIP_KINDS[args.kind]} {span} {args.start}~{args.end} 출장지='{args.place}' "
                   f"목적='{args.purpose}' 여비지급하지않음={'예' if args.no_pay else '아니오'}")
@@ -230,7 +233,7 @@ async def run(args):
             await page.screenshot(path="chuljang_form_filled.png")
             print("📸  스크린샷 저장: chuljang_form_filled.png")
             if args.dry_run:
-                print("🧪  --dry-run: 승인요청을 누르지 않고 끝냅니다. 창은 열어 둡니다.")
+                print("🧪  --dry-run: 승인요청을 누르지 않고 끝냅니다. 창은 곧 닫히고, 채운 화면은 그림으로 남습니다.")
             else:
                 ok = await B.submit(page, dialog, approval_line=line)
                 if ok:
@@ -242,7 +245,9 @@ async def run(args):
         except Exception as e:
             code = 1
             print(f"\n❌  멈춤: {str(e)[:400]}")
-            print("⚠️  브라우저는 열어 둡니다. 화면을 확인하세요.")
+            print("⚠️  멈춘 화면은 chuljang_error.png 에 남깁니다.")
+            if not args.dry_run:
+                print("⚠️  다시 돌리기 전에 나이스 출장 목록에 올라갔는지 꼭 확인하세요 (두 번 올라갈 수 있습니다).")
             try:
                 await page.screenshot(path="chuljang_error.png")
             except Exception:

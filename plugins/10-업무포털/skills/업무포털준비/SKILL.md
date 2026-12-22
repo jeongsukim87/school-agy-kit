@@ -5,14 +5,14 @@ description: "업무포털 설정을 준비하거나 확인한다. «업무포�
 
 # 업무포털 준비
 
-최초 설정과 인증서 재설정은 선생님이 직접 연 **Windows PowerShell**에서 `setup_wizard.py`로 진행한다. 시작 메뉴에서 Windows PowerShell을 검색해 열고, 바탕화면의 `obsidian`이 작업 폴더라면 아래 명령을 차례로 실행하도록 안내한다. 다른 작업 폴더를 쓰면 첫 줄의 위치를 바꾼다.
+최초 설정과 인증서 재설정은 선생님이 직접 연 **Windows PowerShell**에서 `setup_wizard.py`로 진행한다. 시작 메뉴에서 Windows PowerShell을 검색해 열고, 바탕화면의 `Anti_obsidian`이 작업 폴더라면 아래 명령을 차례로 실행하도록 안내한다. 다른 작업 폴더를 쓰면 첫 줄의 위치를 바꾼다.
 
 - 인증서 이름과 연락처는 이 창에서만 입력한다. 비밀번호를 쳐도 별표가 보이지 않는 것이 정상이다. 비밀번호는 Windows 자격 증명 관리자(keyring)에 저장된다.
 - `fix_cert.py`는 대화형 입력과 인증서 이름 평문 출력이 있어 실행하지 않는다.
 - 마법사가 끝나면 같은 창에서 `show_config.py`로 확인한다. 학교 이름과 개인 경로도 표시되므로 출력·캡처는 공유하지 않고 항목별 «설정됨» 또는 «설정 안 됨»만 알려 준다.
 
 ```powershell
-Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\obsidian"
+Set-Location -LiteralPath "$([Environment]::GetFolderPath('Desktop'))\Anti_obsidian"
 .\.venv\Scripts\python.exe -X utf8 setup_wizard.py
 .\.venv\Scripts\python.exe -X utf8 show_config.py
 ```

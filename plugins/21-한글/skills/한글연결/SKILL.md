@@ -5,7 +5,7 @@ description: 한글(HWP) MCP 연결 상태를 확인하고 준비·시험 순서
 
 # 한글연결 — 한글(HWP) MCP 연결과 확인
 
-**아직 준비 중(실측 후 확정).** 한글 MCP 서버·설치 명령·읽기 도구를 확정할 때까지는 설치나 문서 조작 없이 환경과 현재 연결 목록만 확인한다.
+한글 MCP 서버는 `hwp-mcp`다. 연결하면 한글 문서를 읽고 `.hwpx` 양식을 채울 수 있다.
 
 ## 1. 환경 확인
 
@@ -19,14 +19,20 @@ description: 한글(HWP) MCP 연결 상태를 확인하고 준비·시험 순서
 
 ## 2. 한글 MCP 서버 연결
 
-- 사용할 한글 MCP 서버 패키지 이름, 설치 명령, `mcp_config.json` 항목은 현재 키트 저장소에 확정된 설정이 없다. **(실측 후 확정)**
-- 실측 전에는 서버 명령이나 패키지 이름을 지어내지 않고, «한글 MCP 연결 정보는 실측 후 확정 예정»이라고 솔직하게 안내한다.
-- 서버와 등록 방법을 실측으로 확정하면 안티그래비티를 다시 시작해 `agy mcp list`로 연결 상태부터 확인한다.
+목록에 `hwp`가 이미 있으면 다시 등록하지 않는다. 없으면 `agy.exe`와 `uvx.exe`의 전체 경로를 확인한 뒤 한 번만 등록한다. `uvx`가 없으면 `winget install -e --id astral-sh.uv --source winget`으로 설치하고 `$env:LOCALAPPDATA\Microsoft\WinGet\Links\uvx.exe`에서 찾는다.
 
-## 3. 읽기 시험
+```powershell
+$argsList = @('mcp','add','hwp','--',$uvxPath,'--with','mcp==1.29.0','hwp-mcp'); & $agyPath @argsList
+& $uvxPath --with mcp==1.29.0 --from hwp-mcp python -c "print('ok')"
+```
 
-- 연결이 완료되면 개인정보가 없는 연습용 `.hwp` 파일로 **읽기만** 먼저 시험한다. (시험용 MCP 도구 이름과 성공 출력 형식은 실측 후 확정)
-- 서식이 복잡한 기존 `.hwp` 파일(예: 근태 색인 목록 표)을 직접 고칠 때는 한글 MCP의 바꾸기·채우기 기능이 문서를 깨뜨릴 수 있으므로 주의한다. 이런 문서는 작업 폴더의 한글 프로그램 연동(`pyhwpx` 기반 스크립트)으로 다루고, 수정 전 반드시 원본 백업을 만든다.
+`ok`가 나오면 안티그래비티를 완전히 껐다 켜고(작업표시줄 ^ → 안티 아이콘 오른쪽 클릭 → Quit) `agy mcp list`에서 확인한다.
+
+## 3. 읽기와 고치기
+
+- 처음에는 개인정보가 없는 연습용 문서로 **읽기만** 시험한다(`read_hwp`, `read_hwp_text`, `read_hwp_tables`).
+- **`.hwp`는 읽기만 한다.** 채우기·바꾸기를 하면 파일이 깨질 수 있다. 고치려면 한글에서 `.hwpx`로 다른 이름 저장한 새 파일을 쓴다(`fill_hwp_template`, `replace_hwp_text`, `create_hwpx_document`).
+- 근태 색인 목록은 «월마감» 스킬의 `geuntae.py`로만 고친다.
 
 ## 꼭 지킬 것
 
