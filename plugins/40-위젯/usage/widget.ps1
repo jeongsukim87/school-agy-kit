@@ -176,7 +176,19 @@ foreach($name in $themes.Keys){
 }
 try{$themeName=(Get-Content $themePath -Raw -Encoding UTF8|ConvertFrom-Json).name}catch{$themeName='검정'}
 Set-Background $themeName -loading
-$area=[Windows.SystemParameters]::WorkArea
+# 위젯이 있는 화면의 작업 영역. 모니터가 여럿이면 Use-Area 가 그 화면 값으로 바꾼다.
+$area=@{}
+function Use-Area([double]$x,[double]$y){
+    $main=[Windows.SystemParameters]::WorkArea
+    $k=[Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Width/$main.Width
+    $r=[Windows.Forms.Screen]::FromPoint((New-Object Drawing.Point ([int]($x*$k)),([int]($y*$k)))).WorkingArea
+    $area.Left=$r.Left/$k;$area.Top=$r.Top/$k;$area.Right=$r.Right/$k;$area.Bottom=$r.Bottom/$k
+    $area.Width=$r.Width/$k;$area.Height=$r.Height/$k
+    if($S.scale){$mini.Content.Child.MaxHeight=($area.Height-42)/$S.scale}
+}
+function Get-ScreenLayout {([Windows.Forms.Screen]::AllScreens|ForEach-Object {$_.WorkingArea.ToString()}) -join ';'}
+$S.screens=Get-ScreenLayout
+Use-Area 0 0
 $mini.Content.Child.MaxHeight=[Math]::Max(80,$area.Height-42)
 $w.Content.MaxHeight=[Math]::Min(700,$area.Height-70)
 $position=Join-Path $dir 'position.json'
@@ -184,6 +196,7 @@ $mini.Left=$area.Right-$mini.Width-14
 $mini.Top=$area.Top+14
 try {
     $pos=Get-Content $position -Raw -ErrorAction Stop|ConvertFrom-Json
+    Use-Area ([double]$pos.x+$mini.Width/2) ([double]$pos.y+20)
     $mini.Left=[Math]::Max($area.Left,[Math]::Min($area.Right-$mini.Width,[double]$pos.x))
     $mini.Top=[Math]::Max($area.Top,[double]$pos.y)
     $S.placed=$true
@@ -310,7 +323,7 @@ function Sync-GroupSize {
 $opacityTimer=New-Object Windows.Threading.DispatcherTimer
 $sizeTimer=New-Object Windows.Threading.DispatcherTimer
 $sizeTimer.Interval=[timespan]::FromMilliseconds(800)
-$sizeTimer.Add_Tick({Sync-GroupSize})
+$sizeTimer.Add_Tick({Sync-GroupSize;Sync-Screens})
 $sizeTimer.Start()
 $opacityTimer.Interval=[timespan]::FromMilliseconds(180)
 $opacityTimer.Add_Tick({Sync-ChipOpacity})
@@ -357,6 +370,7 @@ function Read-Fold {
     try{
         $saved=Get-Content $foldPath -Raw -Encoding UTF8|ConvertFrom-Json
         if($saved.folded -eq $true -and $null -ne $saved.right -and $null -ne $saved.center){
+            Use-Area ([double]$saved.right-48) ([double]$saved.center)
             $S.foldRight=[math]::Max($area.Left+96,[math]::Min($area.Right,[double]$saved.right))
             $S.foldCenter=[math]::Max($area.Top,[math]::Min($area.Bottom,[double]$saved.center))
             $S.expandedLeft=if($null -ne $saved.left){[double]$saved.left}else{$mini.Left}
@@ -381,8 +395,34 @@ function Move-WidgetPointer($screenPoint){
     $S.placed=$true
     $x=[math]::Round(($S.dragX+$dx)/$S.dragScale.M11)*$S.dragScale.M11
     $y=[math]::Round(($S.dragY+$dy)/$S.dragScale.M22)*$S.dragScale.M22
+    # 마우스가 있는 화면 안에 둔다 — 확장 화면으로 끌고 가면 그 화면으로 넘어간다.
+    Use-Area ($screenPoint.X*$S.dragScale.M11) ($screenPoint.Y*$S.dragScale.M22)
     $mini.Left=[math]::Max($area.Left,[math]::Min($area.Right-$mini.ActualWidth,$x))
     $mini.Top=[math]::Max($area.Top,[math]::Min($area.Bottom-$mini.ActualHeight,$y))
+}
+# 모니터를 꽂거나 빼면 저장해 둔 자리로 다시 놓는다. 그 화면이 없으면 가까운 화면 안에 두고, 저장한 자리는 지우지 않는다.
+function Sync-Screens {
+    if($S.dragOrigin){return}
+    try{
+        $now=Get-ScreenLayout
+        if($now -eq $S.screens){return}
+        $S.screens=$now
+        if($S.folded){
+            $saved=Get-Content $foldPath -Raw -Encoding UTF8|ConvertFrom-Json
+            Use-Area ([double]$saved.right-48) ([double]$saved.center)
+            $S.foldRight=[math]::Max($area.Left+$mini.Width,[math]::Min($area.Right,[double]$saved.right))
+            $S.foldCenter=[math]::Max($area.Top,[math]::Min($area.Bottom,[double]$saved.center))
+            $S.expandedLeft=[double]$saved.left;$S.expandedTop=[double]$saved.top
+            $mini.Left=$S.foldRight-$mini.Width
+            $mini.Top=[math]::Max($area.Top,[math]::Min($area.Bottom-$mini.ActualHeight,$S.foldCenter-$mini.ActualHeight/2))
+        }else{
+            $x=$mini.Left;$y=$mini.Top
+            if([IO.File]::Exists($position)){$saved=Get-Content $position -Raw -Encoding UTF8|ConvertFrom-Json;$x=[double]$saved.x;$y=[double]$saved.y}
+            Use-Area ($x+$mini.Width/2) ($y+20)
+            $mini.Left=[math]::Max($area.Left,[math]::Min($area.Right-$mini.ActualWidth,$x))
+            $mini.Top=[math]::Max($area.Top,[math]::Min($area.Bottom-$mini.ActualHeight,$y))
+        }
+    }catch{if($TestUI){throw}}
 }
 function End-WidgetMove([bool]$released){
     if(!$S.dragOrigin){return}
@@ -849,6 +889,31 @@ if ($TestUI){
     if(!$S.moved -or [math]::Abs($mini.Left-$draggedLeft) -gt 0.1){throw "drag drift $draggedLeft $($mini.Left) $($S.moved)"}
     $mini.Left=$S.dragX;$mini.Top=$S.dragY
     $S.dragOrigin=$null;$S.moved=$false
+    $homeLeft=$mini.Left;$homeTop=$mini.Top
+    foreach($fold in $false,$true){
+        Set-Folded $fold
+        foreach($screen in @([Windows.Forms.Screen]::AllScreens|Sort-Object Primary)){
+            $q=$screen.WorkingArea;$m=$S.dragScale.M11
+            $S.dragX=$mini.Left;$S.dragY=$mini.Top;$S.moved=$false
+            $S.dragOrigin=New-Object Windows.Point (($mini.Left+20)/$m),(($mini.Top+10)/$m)
+            Move-WidgetPointer (New-Object Windows.Point ($q.Left+$q.Width/2),($q.Top+$q.Height/2))
+            End-WidgetMove $true
+            $mini.UpdateLayout()
+            $at=$mini.Left;$down=$mini.Top
+            if($at -lt $q.Left*$m-1 -or $at+$mini.ActualWidth -gt $q.Right*$m+1 -or [math]::Abs($at+20-($q.Left+$q.Width/2)*$m) -gt 2){throw "screen drag $($screen.DeviceName) $at"}
+            $mini.Left=5000;$S.screens='changed';Sync-Screens
+            if([math]::Abs($mini.Left-$at) -gt 1 -or [math]::Abs($mini.Top-$down) -gt 1){throw "screen restore $($screen.DeviceName) $at $($mini.Left) / $down $($mini.Top)"}
+            if($fold){
+                Set-Folded $false;$mini.UpdateLayout()
+                if($mini.Left -lt $q.Left*$m-1 -or $mini.Left+$mini.ActualWidth -gt $q.Right*$m+1){throw "screen unfold $($screen.DeviceName)"}
+                Set-Folded $true;$mini.UpdateLayout()
+            }
+            Write-Host "화면 이동 통과 접힘=$fold $($screen.DeviceName) left=$([int]$at)"
+        }
+    }
+    Set-Folded $false
+    Use-Area ($homeLeft+20) ($homeTop+20)
+    $mini.Left=$homeLeft;$mini.Top=$homeTop;$mini.UpdateLayout()
     $edge=$mini.Left+$mini.Width
     $initialHeight=$mini.ActualHeight
     $initialTop=$mini.Top
