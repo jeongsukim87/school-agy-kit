@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""나이스 개인출장관리 — 국내출장(관내) 출장신청을 채우고 상신한다.
+"""나이스 개인출장관리 — 국내출장(관내·관외) 출장신청을 채우고 상신한다.
 
 복무(main_bokmu.py)에서 실측·검증한 부품(콤보 고르기, 가림막 기다리기, 결재선 확인, 상신 확인창 처리)을
 그대로 가져다 쓴다. 출장 화면 칸 이름은 2026-11-08 sen 나이스에서 실측했다.
@@ -8,7 +8,7 @@
     python main_chuljang.py --date 2026-11-16 --start 15:30 --end 18:30 \
         --place "○○중학교" --purpose "○○ 강의" --no-pay --dry-run
 
-  - 출장종류는 «국내출장(관내)» 만 한다
+  - 출장종류는 «국내출장(관내)» 이 기본, 관외면 --kind 관외
   - 연락처는 설정의 contact, 결재선은 설정의 trip_approval_line (없으면 --approval-line)
   - --no-pay : «여비지급하지않음» 에 체크. 여비지급기관은 화면 기본값 그대로 둔다
   - 같은 날 몇 시간짜리면 나이스가 «1일 3시간» 으로 넣는 경우가 있어 «0일 3시간» 으로 고친다
@@ -25,7 +25,7 @@ import teacher_config
 import main as neis
 import main_bokmu as B
 
-TRIP_KIND = "국내출장(관내)"
+TRIP_KINDS = {"관내": "국내출장(관내)", "관외": "국내출장(관외)"}
 FULL_DAY_MIN = 8 * 60          # 이보다 짧은 당일 출장은 «0일 N시간» 이 맞다
 
 # 출장신청 창(eXBuilder 앱 srv_mymmm03_p00)의 안쪽 값 — 화면 글자가 아니라 나이스가 실제로 가진 값
@@ -84,7 +84,7 @@ async def set_date(page: Page, loc, key: str, value: str, tries: int = 3):
 
 
 async def fill_trip_form(page: Page, dialog, d: date, end_d: date, start_hm: str, end_hm: str,
-                         place: str, purpose: str, contact: str, no_pay: bool):
+                         place: str, purpose: str, contact: str, no_pay: bool, kind: str):
     start_hm, end_hm = B.round_to_step(start_hm), B.round_to_step(end_hm)
     sh, sm = start_hm.split(":")
     eh, em = end_hm.split(":")
@@ -113,8 +113,9 @@ async def fill_trip_form(page: Page, dialog, d: date, end_d: date, start_hm: str
         await page.wait_for_timeout(600)
         print(f"🔧  당일 {span // 60}시간 {span % 60}분 출장인데 «{m['dd']}일» 로 잡혀 0일로 고침")
 
-    # 4) 출장종류 — 국내출장(관내) 만
-    await B.select_combo_option(page, dialog.locator('[role="combobox"][aria-label^="출장종류"]').first, TRIP_KIND)
+    # 4) 출장종류
+    kind_box = dialog.locator('[role="combobox"][aria-label^="출장종류"]').first
+    await B.select_combo_option(page, kind_box, kind)
     await page.wait_for_timeout(800)
 
     # 5) 여비지급하지않음
@@ -152,6 +153,8 @@ async def fill_trip_form(page: Page, dialog, d: date, end_d: date, start_hm: str
         print("⚠️  나이스 안쪽 값을 읽지 못해 화면 글자만 믿고 갑니다")
         return None
     bad = []
+    if kind not in (await kind_box.get_attribute("aria-label") or ""):
+        bad.append("출장종류")
     if (m["from"], m["to"]) != (d.strftime("%Y%m%d"), end_d.strftime("%Y%m%d")):
         bad.append(f"기간 {m['from']}~{m['to']}")
     if (m["sh"], m["sm"], m["eh"], m["em"]) != (sh, sm, eh, em):
@@ -218,9 +221,9 @@ async def run(args):
             dialog = await open_trip_modal(page)
             print("✅  출장신청 창 진입")
             m = await fill_trip_form(page, dialog, d, end_d, args.start, args.end,
-                                     args.place, args.purpose, contact, args.no_pay)
+                                     args.place, args.purpose, contact, args.no_pay, TRIP_KINDS[args.kind])
             span = f"{d}" if d == end_d else f"{d}~{end_d}"
-            print(f"✅  입력 완료: {TRIP_KIND} {span} {args.start}~{args.end} 출장지='{args.place}' "
+            print(f"✅  입력 완료: {TRIP_KINDS[args.kind]} {span} {args.start}~{args.end} 출장지='{args.place}' "
                   f"목적='{args.purpose}' 여비지급하지않음={'예' if args.no_pay else '아니오'}")
             if m:
                 print(f"    신청시간(나이스 계산): {m['dd'] or 0}일 {m['hh'] or 0}시간 {m['mm'] or 0}분")
@@ -255,7 +258,8 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
-    ap = argparse.ArgumentParser(description="나이스 국내출장(관내) 출장신청")
+    ap = argparse.ArgumentParser(description="나이스 국내출장(관내·관외) 출장신청")
+    ap.add_argument("--kind", default="관내", choices=list(TRIP_KINDS), help="관내(기본) 또는 관외")
     ap.add_argument("--date", required=True, help="시작 날짜 YYYY-MM-DD")
     ap.add_argument("--end-date", default=None, help="끝 날짜 (하루면 생략)")
     ap.add_argument("--start", required=True, help="시작 시각 HH:MM")

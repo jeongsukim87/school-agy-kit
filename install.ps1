@@ -196,7 +196,7 @@ function Install-WorkUpdate {
             $current = Get-WorkTextHash $target
             if ($current -eq $item.sha256) { continue }
             if ($current -notin @($item.replaces)) { return $false }
-        } elseif (@($item.replaces).Count -gt 0) { return $false }
+        }
         $changes += [pscustomobject]@{ Relative = $relative; Source = $source; Target = $target; Exists = $exists }
     }
     if ($changes.Count -eq 0) { return $true }

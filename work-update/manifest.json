@@ -38,16 +38,24 @@
       "replaces": []
     },
     {
+      "path": "main_41.py",
+      "sha256": "6ab51caa67e3d73607c9643b03bea1ccf2d1999683ae5529f228f530626d62a5",
+      "replaces": []
+    },
+    {
       "path": "main_bokmu.py",
-      "sha256": "6cce22966ec03853e47a9400d96be0239b8ed8dbe488b3d24cb6fd41ece3cb86",
+      "sha256": "40e91353a929f2dcffb977ec542146d93e64fd66b1fc505ee4adbdd99f06b657",
       "replaces": [
-        "7176d95afc1ecd9b7f32ef1fed3cd48b07234baba76bdfc89c4c6be7b939ad61"
+        "7176d95afc1ecd9b7f32ef1fed3cd48b07234baba76bdfc89c4c6be7b939ad61",
+        "6cce22966ec03853e47a9400d96be0239b8ed8dbe488b3d24cb6fd41ece3cb86"
       ]
     },
     {
       "path": "main_chuljang.py",
-      "sha256": "a15408074bce8b6912781487ce629490dde28dc75996c05bbfd668404ea611bc",
-      "replaces": []
+      "sha256": "602c639568b07f9fa6b867217338a47761d27453a4102159309ac4aae87c3f19",
+      "replaces": [
+        "a15408074bce8b6912781487ce629490dde28dc75996c05bbfd668404ea611bc"
+      ]
     },
     {
       "path": "neis_cert.py",

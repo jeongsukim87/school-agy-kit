@@ -201,6 +201,23 @@ async def read_date_model(page: Page):
         return None
 
 
+# 12월에 1월 날짜를 넣으면 시작·종료의 해가 잠깐 달라져 나이스가 묻는다 (2026-12-23 실측).
+# [확인] 하면 두 날짜가 방금 친 날짜로 같아진다 — 이어서 나머지 날짜를 넣으면 된다. 이 문구일 때만 누른다.
+YEAR_CONFIRM = ("확인 시작일자와 종료일자는 동일한 년도로 신청하여야 합니다. "
+                "시작일자와 종료일자를 변경하신 일자로 동일하게 변경하시겠습니까? 확인 취소")
+
+
+async def accept_year_confirm(page: Page) -> bool:
+    boxes = page.locator('[role="dialog"].modal-msg')
+    for i in range(await boxes.count()):
+        box = boxes.nth(i)
+        if await box.is_visible() and norm_text(await box.inner_text()) == YEAR_CONFIRM:
+            await box.locator('[role="button"]').filter(has_text=re.compile(r"^\s*확인\s*$")).first.click(timeout=5000)
+            await page.wait_for_timeout(600)
+            return True
+    return False
+
+
 async def set_date_checked(page: Page, loc, which: str, value: str, tries: int = 3):
     """날짜를 치고 Tab 으로 확정한 뒤, 나이스 안쪽 값이 맞는지 본다. 틀리면 다시 친다."""
     want = value.replace("-", "")
@@ -208,6 +225,7 @@ async def set_date_checked(page: Page, loc, which: str, value: str, tries: int =
         await fill_text_input(page, loc, value)
         await loc.press("Tab")
         await page.wait_for_timeout(600)
+        await accept_year_confirm(page)
         got = await read_date_model(page)
         if got is None or got[which] == want:
             return
