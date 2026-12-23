@@ -32,11 +32,11 @@ description: "agy remote-control 명령으로 리모트 컨트롤을 켜고 상�
 
 ## 3. 폰에서 연결 확인하고 시험하기
 
-1. 휴대폰에 공식 앱 **Google Antigravity**를 설치하게 안내한다: [안드로이드](https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity) · [아이폰](https://apps.apple.com/app/google-antigravity/id6825611661). 안드로이드 14, iOS 26 이상이 필요하다. 이름이 비슷한 다른 회사 앱을 받지 않도록 이 주소를 쓴다.
-2. 학교 컴퓨터와 **같은 구글 계정**으로 로그인한다. 맨 위 **All devices**를 눌러 컴퓨터를 고른다. 없으면 **Connect a Computer… → Scan QR code**로 컴퓨터 안티 **Settings → Environments**의 QR 코드를 찍는다.
+1. 휴대폰에 공식 앱 **Google Antigravity**를 설치하게 안내한다: [안드로이드](https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity) · [아이폰](https://apps.apple.com/app/google-antigravity/id6825611661). 이름이 비슷한 다른 회사 앱을 받지 않도록 이 주소를 쓴다.
+2. 학교 컴퓨터와 **같은 구글 계정**으로 로그인하고 **All devices → Connect a Computer… → Scan QR code**를 누르게 한다. 컴퓨터 안티 **Settings → Environments**의 QR 코드를 찍으면 연결이 끝난다.
 3. 목록의 **Remote**는 구글 클라우드다. 학교 컴퓨터에서 일하려면 반드시 **컴퓨터 이름**을 고른다.
 4. 폰에서 `/점검`을 보내면 학교 컴퓨터에서 실행되고 약 1분 뒤 폰에 결과 표가 온다.
-5. 앱의 **Settings → Connected machines → Require authentication**(연결 전 화면 잠금 확인)은 켜 둔다. 앱을 설치할 수 없는 휴대폰은 [안티그래비티 웹](https://antigravity.google.com)을 쓴다.
+5. 앱의 **Settings → Connected machines → Require authentication**(연결 전 화면 잠금 확인)은 켜 둔다.
 6. 자리를 비울 때는 Windows 화면 잠금(`Win+L`)을 안내한다.
 
 ## 4. 연수 뒤 리모트 끄기

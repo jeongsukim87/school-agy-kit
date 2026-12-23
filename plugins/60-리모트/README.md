@@ -16,12 +16,10 @@
 
 ## 폰에서 연결하기
 
-1. 휴대폰에 공식 앱 **Google Antigravity**를 설치합니다: [안드로이드](https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity) · [아이폰](https://apps.apple.com/app/google-antigravity/id6825611661). 안드로이드 14, iOS 26 이상이 필요합니다. 이름이 비슷한 다른 회사 앱을 받지 않도록 이 주소를 씁니다.
-2. 학교 컴퓨터와 **같은 구글 계정**으로 로그인합니다. 맨 위 **All devices**를 눌러 컴퓨터를 고릅니다. 없으면 **Connect a Computer… → Scan QR code**로 컴퓨터 안티 **Settings → Environments**의 QR 코드를 찍습니다.
+1. 휴대폰에 공식 앱 **Google Antigravity**를 설치합니다: [안드로이드](https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity) · [아이폰](https://apps.apple.com/app/google-antigravity/id6825611661). 이름이 비슷한 다른 회사 앱을 받지 않도록 이 주소를 씁니다.
+2. 학교 컴퓨터와 **같은 구글 계정**으로 로그인하고 **All devices → Connect a Computer… → Scan QR code**를 누릅니다. 컴퓨터 안티 **Settings → Environments**에서 **Enable Remote Control**을 켜면 나오는 QR 코드를 찍으면 연결이 끝납니다.
 3. 목록의 **Remote**는 구글 클라우드입니다. 학교 컴퓨터에서 일하려면 반드시 **컴퓨터 이름**을 고릅니다.
 4. 폰에서 `/점검`을 보내면 학교 컴퓨터에서 실행되고 약 1분 뒤 폰에 결과 표가 옵니다.
-
-앱을 설치할 수 없는 휴대폰은 인터넷에서 [안티그래비티 웹](https://antigravity.google.com)에 로그인해 같은 일을 할 수 있습니다.
 
 ## 안전하게 사용하고 끄기
 
