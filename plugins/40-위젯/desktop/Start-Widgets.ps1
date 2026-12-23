@@ -5,8 +5,8 @@ try {
     try { $entered = $gate.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $entered = $true }
     if (!$entered) { return }
     $homeDir = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'root.txt')).Trim()
-    $calendar = Join-Path $homeDir 'widget\달력위젯.pyw'
-    if (!(Test-Path -LiteralPath $calendar)) { $calendar=Join-Path $homeDir 'widget\kit_calendar.pyw' }
+    $calendar = Join-Path $homeDir 'widget\kit_calendar.pyw'
+    if (!(Test-Path -LiteralPath $calendar)) { $calendar=Join-Path $homeDir 'widget\달력위젯.pyw' }
     $python = Join-Path $homeDir '.venv\Scripts\pythonw.exe'
     $usage = Join-Path $env:LOCALAPPDATA 'school-usage-widget\usage\widget.ps1'
     $titles = @{lesson='다음 수업';usage='AI 사용량';shortcut='바로가기';calendar='캘린더'}

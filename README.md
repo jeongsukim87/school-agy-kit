@@ -25,7 +25,7 @@
 
 4. 설치 도구가 없으면 바탕화면에서 git clone https://github.com/jeongsukim87/school-agy-kit.git school-agy-kit 을 실행해. 기존 폴더는 원격 origin이 같은 저장소인지 확인해. README.md의 설치 안내와 install.ps1을 확인하고 marketplace.json, plugins\00-기본\plugin.json, widget-update\connection.patch, widget-update\confirm.patch, widget-update\widget_connection.py가 있는지 봐. 기존 설치 도구가 구버전이면 변경 사항이 없고 원격이 맞는지 확인하고, 내가 업데이트에 따로 동의할 때만 git pull --ff-only 후 다시 검사해. 출처가 다르거나 파일이 빠졌으면 덮어쓰지 말고 알려 줘. 기존 obsidian도 https://github.com/workcalmkite-hue/neis-automation-kit 출처와 setup.ps1, requirements.txt를 확인해. 없으면 빈 폴더도 만들지 마. 설치기가 업무 프로그램을 받아야 해.
 
-5. agy plugin list --json으로 school-basic 등록 여부와 활성 상태를 확인해. 조회 실패를 미설치로 보지 마. 미설치라면 방금 확인한 school-agy-kit 폴더에서 powershell.exe -NoProfile -File .\install.ps1 을 실행하고 끝날 때까지 기다려. 기본 기능이 이미 있고 업무 환경만 빠졌다면 같은 명령 끝에 -PrepareOnly를 붙여 실행해. 꺼져 있으면 agy plugin enable school-basic 으로 켜 줘. 설치 실패 시 종료 코드와 개인정보를 뺀 오류 한 줄을 확인한 뒤 해당 단계에서 멈춰. 정책을 바꾸거나 기존 파일을 삭제하지 마.
+5. agy plugin list --json으로 school-basic 등록 여부와 활성 상태를 확인해. 조회 실패를 미설치로 보지 마. 미설치라면 방금 확인한 school-agy-kit 폴더에서 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 을 실행하고 끝날 때까지 기다려. 기본 기능이 이미 있고 업무 환경만 빠졌다면 같은 명령 끝에 -PrepareOnly를 붙여 실행해. 꺼져 있으면 agy plugin enable school-basic 으로 켜 줘. 설치 실패 시 종료 코드와 개인정보를 뺀 오류 한 줄을 확인한 뒤 해당 단계에서 멈춰. 정책을 바꾸거나 기존 파일을 삭제하지 마.
 
 6. uv가 없으면 winget이 있을 때만 winget install -e --id astral-sh.uv --source winget 을 실행하고 버전을 확인해. 업무 폴더의 .\.venv\Scripts\python.exe로 파이썬 버전과 Playwright의 Chromium 실행 파일이 존재하는지 확인해. neis_cert.py가 있으면 이 파이썬으로 neis_cert.py를 실행해 인증서 프로그램 설치 여부만 확인해. 프로그램 미설치가 확실하고 처음 승인한 목록에 포함된 경우에만 neis_cert.py install을 한 번 실행하고 다시 확인해. 인증서 로그인이나 업무포털 접속은 하지 마.
 

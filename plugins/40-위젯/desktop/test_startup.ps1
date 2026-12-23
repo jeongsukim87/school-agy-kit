@@ -42,6 +42,11 @@ try {
     [IO.File]::WriteAllText($state,'{')
     & $launcher -Only restore
     if($record.Count -ne 1 -or !($record -match 'dock\.pyw')){throw 'invalid settings'}
+    # 두 달력이 함께 있으면 키트 달력 하나만 켠다.
+    [IO.File]::WriteAllText("$fixture\widget\kit_calendar.pyw",'')
+    $record.Clear()
+    & $launcher -Only calendar
+    if($record.Count -ne 1 -or !($record -match 'kit_calendar\.pyw')){throw 'two calendars'}
     'PASS 16 selections, repeated launch, invalid settings'
 } finally {
     $env:LOCALAPPDATA=$oldLocal

@@ -30,11 +30,71 @@ function Read-GitPaths {
     ($result.Lines -join [char]10).Split([char]0) | Where-Object { $_ }
 }
 
+$phonePattern = '(01[016789]|[+]82[-. ]?1[016789])[-. ]?[0-9]{3,4}[-. ]?[0-9]{4}|[[:alnum:]_.%+-]+@[[:alnum:].-]+[.][[:alpha:]]{2,}|[0-9]{6}-[1-4][0-9]{6}|github_pat_[[:alnum:]_]+|gh[pousr]_[[:alnum:]]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+$filePattern = $phonePattern.Replace('[[:alnum:]', '[a-zA-Z0-9').Replace('[[:alpha:]]','[a-zA-Z]')
+# 키트 원본에 적힌 예시 값만 정확히 같을 때 넘어간다.
+$samples = @('010-1234-5678','010-0000-0000','01012345678','holiday@group.v.calendar.google.com')
+
+function Test-Sensitive {
+    param([string]$Text)
+    foreach ($m in [regex]::Matches($Text, $filePattern, 'IgnoreCase')) {
+        if ($m.Value -cnotin $samples) { return $true }
+        # 예시 번호 뒤에 숫자가 이어지면 예시가 아니다.
+        $next = $m.Index + $m.Length
+        if (($next -lt $Text.Length -and [char]::IsDigit($Text[$next])) -or ($m.Index -gt 0 -and [char]::IsDigit($Text[$m.Index-1]))) { return $true }
+    }
+    return $false
+}
+
+function Test-GitContent {
+    param([string[]]$Source, [string[]]$Files)
+    for ($i = 0; $i -lt $Files.Count; $i += 32) {
+        $end = [Math]::Min($i + 31, $Files.Count - 1)
+        $found = Read-Git (@('--literal-pathspecs','grep','-a','-h','-E','-e',$phonePattern) + $Source + @('--') + $Files[$i..$end]) @(0,1)
+        foreach ($line in $found.Lines) { if (Test-Sensitive $line) { return $true } }
+    }
+    return $false
+}
+
 try {
     $context = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $command = $context.toolCall.args.CommandLine
     if ($command -isnot [string] -or [string]::IsNullOrWhiteSpace($command)) { throw 'Missing command' }
     $command = $command.Trim()
+    # 깃허브 조회와 수업용 홈페이지 켜기는 정해진 모양만 허용한다. 업무 저장소는 홈페이지로 켜지 않는다.
+    $gh = '(?i)^(?:&\s*)?(?:"[^"$\x60\r\n]*[\\/]gh\.exe"|gh(?:\.exe)?)\s+api\s+'
+    $jq = '(?:\s+(?:--jq|-q)\s+(?:''[^''$\x60;&|<>\r\n]*''|"[^"$\x60;&|<>\r\n]*"|\.[\w.,]+))?$'
+    $repo = '"?repos/[\w.-]+/(?!teacher-workspace)[\w.-]+'
+    if ($command -match ($gh + 'user' + $jq) -or
+        $command -match ($gh + $repo + '(?:/pages(?:/builds/latest)?)?"?' + $jq) -or
+        $command -match ($gh + '(?:-X|--method)\s+POST\s+' + $repo + '/pages"?\s+-f\s+"?source\[branch\]=main"?\s+-f\s+"?source\[path\]=/"?$')) {
+        Write-Decision 'allow'
+        exit 0
+    }
+    # 수업용 웹앱 코드 올리기: 올라갈 파일에서 개인정보를 먼저 찾는다.
+    if ($command -match '(?i)^(?:&\s*)?(?:"[^"$\x60\r\n]*[\\/]clasp\.cmd"|clasp(?:\.cmd)?)\s+push(?:\s+(?:-f|--force))?$') {
+        $cwd = $context.toolCall.args.Cwd
+        if (-not $cwd) { $cwd = $context.toolCall.args.WorkingDirectory }
+        if (-not $cwd) { $cwd = $context.cwd }
+        if ($cwd -isnot [string] -or $cwd -notmatch '^[A-Za-z]:[\\/]' -or
+            -not (Test-Path -LiteralPath (Join-Path $cwd '.clasp.json') -PathType Leaf)) { throw 'Missing project' }
+        $settings = [IO.File]::ReadAllText((Join-Path $cwd '.clasp.json')) | ConvertFrom-Json
+        if ($settings.rootDir -and $settings.rootDir -notin @('.','./','')) {
+            $full = [IO.Path]::GetFullPath((Join-Path $cwd $settings.rootDir)).TrimEnd('\')
+            if ($full -ne [IO.Path]::GetFullPath($cwd).TrimEnd('\')) { throw 'Unexpected root' }
+        }
+        $files = @(Get-ChildItem -LiteralPath $cwd -Recurse -File -Force -ErrorAction Stop |
+            Where-Object { $_.Extension -in @('.gs','.js','.ts','.html','.json') -and $_.FullName -notmatch '[\\/]node_modules[\\/]' })
+        if ($files.Count -gt 200) { throw 'Too many files' }
+        foreach ($file in $files) {
+            if (Test-Sensitive ([IO.File]::ReadAllText($file.FullName, $utf8))) {
+                Write-Decision 'deny' '올릴 코드에서 연락처·식별번호 또는 열쇠 형태를 발견했습니다. 값과 파일 이름은 공유하지 않습니다.'
+                exit 0
+            }
+        }
+        Write-Decision 'allow'
+        exit 0
+    }
     # 분리된 한 줄만 허용한다. 인용·연결·별칭으로 검사 대상이 달라지면 중단한다.
     $plain = $command -replace '[\x60^"''\r\n]', ''
     if ($plain -match '(?i)\bgh(?:\.exe)?\b.*--push|\bgh(?:\.exe)?\s+(?:api|release\s+upload|gist\s+create)\b|\bsend-pack\b|\bGIT_(?:INDEX_FILE|DIR|WORK_TREE|COMMON_DIR|CONFIG\w*)\b') {
@@ -60,6 +120,13 @@ try {
     $pathArg = '(?:"(?!-)[^"\r\n]+"|''(?!-)[^''\r\n]+''|(?!-)[\w./\\-]+)'
     $unstage = '(?i)^git(?:\.exe)?[ \t]+(?:reset[ \t]+HEAD[ \t]+--|restore[ \t]+--staged(?:[ \t]+--)?)(?:[ \t]+' + $pathArg + ')+$'
     if ($command -match $unstage -and $command -notmatch '[;&|\r\n\x60$<>^]' -and
+        !$parseErrors.Count -and $commands.Count -eq 1 -and !$commands[0].Redirections.Count) {
+        Write-Decision 'allow'
+        exit 0
+    }
+    # 새 컴퓨터에서 내 저장소로 기준만 맞추기와, 없는 파일만 꺼내기. 둘 다 있는 파일을 덮어쓰지 않는다.
+    $receive = '(?i)^git(?:\.exe)?[ \t]+(?:reset[ \t]+--mixed[ \t]+mine/main|checkout-index[ \t]+(?:-a|--(?:[ \t]+' + $pathArg + ')+))$'
+    if ($command -match $receive -and $command -notmatch '[;&|\r\n\x60$<>^]' -and
         !$parseErrors.Count -and $commands.Count -eq 1 -and !$commands[0].Redirections.Count) {
         Write-Decision 'allow'
         exit 0
@@ -95,8 +162,6 @@ try {
     if ($root.Lines.Count -ne 1) { throw 'Git repository unavailable' }
     $gitArgs = @('--no-optional-locks', '--no-replace-objects', '-c', 'core.quotepath=false', '-C', $root.Lines[0])
     $namePattern = 'token|credential|secret|\.env|출결|명렬|학생|명단|\.csv$|\.xlsx$|teacher_config|oauth_client|우리학교_|작업기록|품의.*\.json|결재선.*\.json|verify_result|(?:^|/)(?:출력|캡처|codex-personal|codex-business)/|bokmu_.*\.(?:html|png)|chuljang_.*\.png|usage-widget-accounts|\.(?:xlsm?|ods|hwp[x]?|pdf|pfx|p12|pem|key|zip|log|db|png|jpe?g)$'
-    $phonePattern = '(01[016789]|[+]82[-. ]?1[016789])[-. ]?[0-9]{3,4}[-. ]?[0-9]{4}|[[:alnum:]_.%+-]+@[[:alnum:].-]+[.][[:alpha:]]{2,}|[0-9]{6}-[1-4][0-9]{6}|github_pat_[[:alnum:]_]+|gh[pousr]_[[:alnum:]]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
-    $filePattern = $phonePattern.Replace('[[:alnum:]', '[a-zA-Z0-9').Replace('[[:alpha:]]','[a-zA-Z]')
     if ($command -match $filePattern) { throw 'Sensitive message' }
     $approvedPaths = @(
         '.claude/skills/출결등록/SKILL.md',
@@ -108,7 +173,17 @@ try {
         'plugins/12-나이스출결/mcp_config.json',
         'plugins/12-나이스출결/skills/나이스출결/SKILL.md',
         'plugins/12-나이스출결/skills/출결등록/SKILL.md',
-        'plugins/12-나이스출결/skills/월마감/SKILL.md'
+        'plugins/12-나이스출결/skills/월마감/SKILL.md',
+        'teacher_config.py',
+        'oauth_client.example.json',
+        '예시_결재선.json',
+        'widget/바로가기위젯_출결.pyw',
+        'widget/출결_달력.html',
+        'widget/출결_엔진.py',
+        '출결판/install.ps1',
+        '출결판/requirements.txt',
+        '출결판/setup.cmd',
+        '출결판/만들기.ps1'
     )
 
     $staged = @(Read-GitPaths @('diff', '--cached', '--name-only', '--no-renames', '--diff-filter=ACMRT', '-z', '--'))
@@ -134,6 +209,15 @@ try {
         $base = 'refs/remotes/' + $remote + '/' + $branch
         $known = Read-Git @('rev-parse','--verify','--quiet',$base) @(0,1)
         if ($known.ExitCode -eq 0) { $revisions += '^' + $base }
+        elseif ($remote -eq 'mine') {
+            # 처음 올릴 때는 이미 공개된 키트 원본의 기록을 빼고 선생님이 더한 것만 검사한다.
+            $origin = Read-Git @('config','--local','--get-all','remote.origin.url') @(0,1)
+            $public = Read-Git @('rev-parse','--verify','--quiet','refs/remotes/origin/main') @(0,1)
+            if ($public.ExitCode -eq 0 -and $origin.Lines.Count -eq 1 -and
+                $origin.Lines[0] -match '^https://github\.com/workcalmkite-hue/neis-automation-kit(?:\.git)?/?$') {
+                $revisions += '^refs/remotes/origin/main'
+            }
+        }
         $revisions += '--'
         $messages = Read-Git (@('log','--format=%B') + $revisions)
         if (($messages.Lines -join [char]10) -match $filePattern) { throw 'Sensitive commit message' }
@@ -147,20 +231,14 @@ try {
         foreach ($line in $patch.Lines) {
             if ($line.StartsWith('diff --git ')) { $inHunk = $false }
             elseif ($line.StartsWith('@@ ')) { $inHunk = $true }
-            elseif ($inHunk -and $line.StartsWith('+') -and $line.Substring(1) -match $filePattern) {
+            elseif ($inHunk -and $line.StartsWith('+') -and (Test-Sensitive $line.Substring(1))) {
                 $historyWithPhone = $true
                 break
             }
         }
         # 작업 폴더 대신 푸시할 브랜치의 최종 변경 파일 전체도 검사한다.
         if (!$historyWithPhone -and $outgoing.Count) {
-            $tip = 'refs/heads/' + $branch
-            for ($i = 0; $i -lt $outgoing.Count; $i += 32) {
-                $end = [Math]::Min($i + 31, $outgoing.Count - 1)
-                $grep = @('--literal-pathspecs','grep','-a','-q','-E','-e',$phonePattern,$tip,'--')
-                $found = Read-Git ($grep + $outgoing[$i..$end]) @(0,1)
-                if ($found.ExitCode -eq 0) { $historyWithPhone = $true; break }
-            }
+            $historyWithPhone = Test-GitContent @('refs/heads/' + $branch) $outgoing
         }
     }
 
@@ -171,16 +249,9 @@ try {
         }
     }
 
-    $search = @('grep', '-a', '-l', '-z', '-E', '-e', $phonePattern, '--')
     $phoneFound = $false
-    if ($staged.Count -gt 0) {
-        $indexPhones = @(Read-GitPaths (@('grep', '--cached') + $search[1..($search.Count - 1)]) @(0, 1))
-        $phoneFound = @($indexPhones | Where-Object { $_ -cin $staged }).Count -gt 0
-    }
-    if (-not $phoneFound -and $unstaged.Count -gt 0) {
-        $worktreePhones = @(Read-GitPaths $search @(0, 1))
-        $phoneFound = @($worktreePhones | Where-Object { $_ -cin $unstaged }).Count -gt 0
-    }
+    if ($staged.Count -gt 0) { $phoneFound = Test-GitContent @('--cached') $staged }
+    if (-not $phoneFound -and $unstaged.Count -gt 0) { $phoneFound = Test-GitContent @() $unstaged }
     if ($phoneFound -or $historyWithPhone) {
         Write-Decision 'deny' '개인정보 검사에서 연락처·식별번호 또는 열쇠 형태를 발견했습니다. 연락처와 파일 이름은 공유하지 않습니다.'
     }

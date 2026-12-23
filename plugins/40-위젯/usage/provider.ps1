@@ -201,6 +201,7 @@ function Read-Provider {
             $env:CLAUDE_CONFIG_DIR=$homeDir
             $exe=(Get-Command claude.exe -ErrorAction SilentlyContinue).Source
             if (!$exe) {$exe=Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\*\claude-code\*\*\claude.exe" -ErrorAction SilentlyContinue|Sort-Object LastWriteTime -Descending|Select-Object -First 1 -ExpandProperty FullName}
+            if (!$exe -and (Test-Path -LiteralPath "$env:USERPROFILE\.local\bin\claude.exe" -PathType Leaf)) {$exe="$env:USERPROFILE\.local\bin\claude.exe"}
             if (!$exe) {return @{Fail='Claude Code 설치 필요'}}
             if ($login) {& $exe auth login | Out-Host;return}
             $CredFile=Join-Path $homeDir '.credentials.json'
