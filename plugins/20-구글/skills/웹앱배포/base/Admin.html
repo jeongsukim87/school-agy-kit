@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko"><head><base target="_top"><meta charset="utf-8">
+<style>
+body{font:18px/1.6 'Malgun Gothic',sans-serif;max-width:520px;margin:24px auto;padding:0 16px}
+input,button{font:inherit;padding:12px;margin:6px 0}[hidden]{display:none!important}
+</style></head><body>
+<h1>교사 화면</h1>
+<!-- 아래 세 id(adminPassword, adminLogin, adminPanel)는 자동 확인에 쓰니 바꾸지 않습니다. -->
+<div id="loginBox"><input id="adminPassword" type="password" placeholder="교사 비밀번호" autocomplete="current-password">
+<button id="adminLogin">들어가기</button></div>
+<div id="adminPanel" hidden>
+  <button onclick="setOpen(true)">제출 받기</button> <button onclick="setOpen(false)">제출 닫기</button>
+</div>
+<p id="result" role="status"></p>
+<script>
+var ticket='',$=function(i){return document.getElementById(i)};
+function show(t){$('result').textContent=t}
+function fail(e){show(e.message.replace(/^Error: /,''))}
+$('adminLogin').onclick=function(){
+  show('확인하는 중…');
+  google.script.run.withSuccessHandler(function(t){
+    if(!t){show('비밀번호가 맞지 않습니다.');return}
+    ticket=t;$('loginBox').hidden=true;$('adminPanel').hidden=false;show('');
+  }).withFailureHandler(fail).adminLogin($('adminPassword').value);
+};
+function setOpen(v){google.script.run.withSuccessHandler(show).withFailureHandler(fail).setOpen(ticket,v)}
+</script></body></html>

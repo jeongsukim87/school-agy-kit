@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko"><head><base target="_top"><meta charset="utf-8">
+<style>
+body{font:18px/1.6 'Malgun Gothic',sans-serif;max-width:520px;margin:24px auto;padding:0 16px}
+input,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px}
+button{background:#176b45;color:#fff;border:0;border-radius:8px}button:disabled{opacity:.5}
+</style></head><body>
+<h1 id="title">제출하기</h1>
+<label for="number">번호</label><input id="number" inputmode="numeric" maxlength="3">
+<label for="nickname">별명 (이름은 쓰지 마세요)</label><input id="nickname" maxlength="20">
+<label for="answer">내용</label><textarea id="answer" rows="3" maxlength="300"></textarea>
+<button id="submit">제출</button><p id="result" role="status"></p>
+<script>
+var $=function(i){return document.getElementById(i)};
+$('submit').onclick=function(){
+  $('submit').disabled=true;$('result').textContent='보내는 중…';
+  google.script.run
+    .withSuccessHandler(function(t){$('result').textContent=t;$('submit').disabled=false})
+    .withFailureHandler(function(e){$('result').textContent=e.message.replace(/^Error: /,'');$('submit').disabled=false})
+    .submitRecord({number:$('number').value,nickname:$('nickname').value,answer:$('answer').value});
+};
+</script></body></html>
