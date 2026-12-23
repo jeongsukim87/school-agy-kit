@@ -1,5 +1,5 @@
 {
   "name": "school-hwp",
   "version": "0.1.0",
-  "description": "한글 설치와 MCP 목록을 확인합니다. 자동 연결과 문서 읽기는 준비 중(실측 후 확정)입니다."
+  "description": "한글 MCP(hwp-mcp)를 연결해 문서를 읽고 .hwpx 양식을 채웁니다."
 }

@@ -1312,9 +1312,11 @@ class Widget:
             sys.path.insert(0, str(HERE.parent))
         import drive_upload
         try:
-            pc = json.loads(POSTER_CFG.read_text(encoding="utf-8"))
+            pc = json.loads(POSTER_CFG.read_text(encoding="utf-8-sig"))
         except Exception:
-            self.say("포스터 폴더가 아직 연결 안 됐어요 — AI에게 «포스터 드라이브 설정해 줘»라고 해 주세요", "#c0392b", 7000)
+            pc = {}
+        if not pc.get("drive_parent_id") or not pc.get("token_path"):
+            self.poster_link_form(pc)            # 처음 한 번 — 선생님이 폴더 링크를 직접 붙여 넣는다
             return
         exts = (".png", ".pdf", ".jpg", ".jpeg")
         out_dir = Path(pc.get("output_dir") or "")
@@ -1393,7 +1395,85 @@ class Widget:
                   command=lambda: go(True)).pack(side="left", padx=4)
         tk.Button(btns, text="폴더 열기", font=f, relief="flat", padx=8,
                   command=lambda: out_dir.is_dir() and os.startfile(str(out_dir))).pack(side="left", padx=4)
+        tk.Button(btns, text="드라이브 연결 바꾸기", font=f, relief="flat", padx=8,
+                  command=lambda: (tip.destroy(), self.poster_link_form(pc))).pack(side="left", padx=4)
         tk.Button(btns, text="닫기", font=f, relief="flat", padx=10, command=tip.destroy).pack(side="left", padx=4)
+
+    def poster_link_form(self, pc):
+        """층 폴더 링크 연결. 링크를 아는 사람은 누구나 고칠 수 있으므로 글자를 가리고, 기록·명령줄에 남기지 않는다."""
+        from tkinter import filedialog
+        again = bool(pc.get("drive_parent_id"))
+        tip, fr = self.popup("포스터 폴더 %s — 1층·2층… 폴더가 들어 있는 구글 드라이브 폴더의 링크를 붙여 넣으세요. "
+                             "링크는 이 컴퓨터에만 저장되고 화면에는 가려집니다. AI 대화창에는 붙여 넣지 마세요."
+                             % ("연결 바꾸기" if again else "연결 (처음 한 번)"))
+        f = ("Malgun Gothic", 9)
+        g = tk.Frame(fr, bg=BG)
+        g.pack(padx=12, pady=(0, 6), anchor="w")
+        v_link = tk.StringVar(value="")
+        v_out = tk.StringVar(value=pc.get("output_dir") or os.path.join(os.path.expanduser("~"), "Documents", "포스터"))
+        v_msg = tk.StringVar(value="")
+        tk.Label(g, text="폴더 링크", bg=BG, fg=INK, font=f).grid(row=0, column=0, sticky="w", pady=3)
+        e_link = tk.Entry(g, textvariable=v_link, show="•", font=f, width=36)
+        e_link.grid(row=0, column=1, sticky="w", padx=(8, 0), pady=3)
+
+        def paste():
+            try:
+                v_link.set(self.root.clipboard_get().strip())
+            except tk.TclError:
+                v_msg.set("복사해 둔 링크가 없어요. 드라이브에서 링크를 먼저 복사해 주세요.")
+        tk.Button(g, text="붙여넣기", font=f, relief="groove", command=paste).grid(row=0, column=2, padx=(6, 0))
+        tk.Label(g, text="포스터 저장 폴더", bg=BG, fg=INK, font=f).grid(row=1, column=0, sticky="w", pady=3)
+        tk.Entry(g, textvariable=v_out, font=f, width=36, state="readonly").grid(row=1, column=1, sticky="w", padx=(8, 0), pady=3)
+
+        def pick():
+            d = filedialog.askdirectory(parent=tip, title="완성된 포스터를 저장할 폴더")
+            if d:
+                v_out.set(d)
+        tk.Button(g, text="찾아보기", font=f, relief="groove", command=pick).grid(row=1, column=2, padx=(6, 0))
+        tk.Label(g, textvariable=v_msg, bg=BG, fg="#c0392b", font=f, justify="left", wraplength=420).grid(
+            row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        btns = tk.Frame(fr, bg=BG)
+        btns.pack(pady=(0, 10))
+
+        def done(res):
+            if not tip.winfo_exists():
+                return
+            ok_btn.config(state="normal")
+            if res.get("connected"):
+                v_link.set("")
+                tip.destroy()
+                self.info("연결됐어요 ✔\n\n찾은 폴더: %s\n이제 [포스터]를 누르면 바로 올릴 수 있어요." % ", ".join(res.get("floors", [])))
+            else:
+                v_msg.set(res.get("error") or "연결하지 못했어요. 잠시 뒤 다시 해 주세요.")
+
+        def go(_e=None):
+            if str(ok_btn["state"]) == "disabled":
+                return
+            if not v_link.get().strip():
+                v_msg.set("폴더 링크를 붙여 넣어 주세요.")
+                return
+            ok_btn.config(state="disabled")
+            v_msg.set("폴더를 확인하는 중이에요…")
+            data = json.dumps({"link": v_link.get(), "output_dir": v_out.get()}).encode("utf-8")
+
+            def fn():
+                t0 = time.time()
+                try:
+                    p = subprocess.run([str(PY), "-X", "utf8", str(POSTER_UP), "--연결"], input=data, capture_output=True,
+                                       env=ENV, cwd=str(POSTER_UP.parent), creationflags=NO_WINDOW, timeout=90)
+                    out = p.stdout.decode("utf-8", "replace").splitlines()
+                    res = next((json.loads(ln[12:]) for ln in reversed(out) if ln.startswith("RESULT_JSON ")), {})
+                except Exception:
+                    res = {}
+                log("poster link", ["READY 연결됨" if res.get("connected") else "FAIL 연결 안 됨"], t0)
+                self.root.after(0, done, res)
+            threading.Thread(target=fn, daemon=True).start()
+        ok_btn = tk.Button(btns, text="확인하고 연결", font=("Malgun Gothic", 9, "bold"), bg="#d97706", fg="white",
+                           relief="flat", padx=12, command=go)
+        ok_btn.pack(side="left", padx=4)
+        tk.Button(btns, text="닫기", font=f, relief="flat", padx=10, command=tip.destroy).pack(side="left", padx=4)
+        e_link.bind("<Return>", go)
+        e_link.focus_set()
 
     def poster_run(self, tip, path, title, end_d, floors, upload):
         if not path or not Path(path).is_file():
@@ -1423,6 +1503,10 @@ class Widget:
             except Exception as e:
                 out, res = [str(e)], None
             self.busy = None
+            if res and res.get("error"):
+                log("poster", ["FAIL " + res["error"][:120]], t0)
+                self.root.after(0, self.info, "앗, 포스터를 못 올렸어요 (잘못하신 게 아닙니다).\n\n" + res["error"])
+                return
             if not res:
                 log("poster", ["FAIL " + " / ".join(out[-3:])[:200]], t0)
                 why = "인터넷 보안 인증서 문제로 구글에 못 들어갔어요" if any("CERTIFICATE_VERIFY_FAILED" in ln for ln in out) else \

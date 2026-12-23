@@ -14,6 +14,10 @@
   python drive_upload.py 포스터.png --제목 학교폭력예방캠페인 --층 1 3
   python drive_upload.py 포스터.png --제목 도서관행사 --마감 2026-12-22 --층 2 --올리기
   python drive_upload.py --이름만 --제목 도서관행사            # 이름 규칙만 확인
+  python drive_upload.py --연결확인                          # 층 폴더가 보이는지만 확인 (올리지 않음)
+
+폴더 연결은 바로가기 위젯 [포스터] 에서 선생님이 링크를 직접 붙여 넣는다 (--연결 은 위젯이 부른다).
+폴더 링크는 «아는 사람은 누구나 편집» 이라 비밀번호처럼 다룬다 — 화면·기록·오류 글에 주소를 내보내지 않는다.
 """
 import argparse
 import calendar
@@ -29,10 +33,107 @@ CONFIG_FILE = Path(os.environ.get("LOCALAPPDATA", ".")) / "neis-automation" / "p
 MIME = {".png": "image/png", ".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 
 
+GOOGLE_TOKEN = Path.home() / "agy-mcp" / "google-mcp" / "token.json"     # 구글 MCP 를 연결할 때 만든 로그인
+
+
+class LinkError(Exception):
+    """선생님께 그대로 보여 줄 수 있는 안내 (주소·ID 를 넣지 않는다)."""
+
+
+def parse_link(text: str) -> tuple[str, str]:
+    """드라이브 폴더 링크 → (폴더 ID, 리소스 키). 폴더 링크가 아니면 LinkError."""
+    text = (text or "").strip()
+    m = re.match(r"https://drive\.google\.com/(?:drive/(?:u/\d+/)?(?:mobile/)?folders/|open\?(?:[^#\s]*&)?id=)([\w-]{10,})(?=[/?&#]|$)", text)
+    if not m:
+        raise LinkError("구글 드라이브 «폴더» 링크가 아니에요. 폴더에서 [공유 → 링크 복사]한 주소를 붙여 넣어 주세요.")
+    key = re.search(r"[?&]resourcekey=([\w-]+)", text)
+    return m.group(1), key.group(1) if key else ""
+
+
+def safe_error(e: Exception) -> str:
+    """구글 오류 글에는 폴더 주소가 들어 있어 그대로 보여 주지 않는다."""
+    if isinstance(e, LinkError):
+        return str(e)
+    status = str(getattr(getattr(e, "resp", None), "status", ""))
+    if status == "404":
+        return "폴더를 찾지 못했어요. 링크가 맞는지, 공유가 «링크가 있는 모든 사용자»로 되어 있는지 확인해 주세요."
+    if status == "403":
+        why = str(getattr(e, "reason", ""))
+        if "has not been used" in why or "disabled" in why:
+            return "Google Drive API 가 꺼져 있어요. 구글 클라우드에서 Google Drive API 를 [사용]으로 켜 주세요."
+        if "insufficient" in why.lower() and "scope" in why.lower():
+            return "구글 로그인에 드라이브 권한이 없어요. 구글 연결을 다시 하면서 드라이브 권한을 체크해 주세요."
+        return "이 폴더에 올릴 권한이 없어요. 공유가 «편집자»로 되어 있는지 확인해 주세요."
+    name = type(e).__name__
+    if name == "RefreshError":
+        return "구글 로그인이 만료됐어요. 안티에게 «google-mcp 폴더의 google-login.cmd를 열어 줘»라고 한 뒤 다시 로그인해 주세요."
+    if "CERTIFICATE_VERIFY_FAILED" in str(e):
+        return "인터넷 보안 인증서 문제로 구글에 못 들어갔어요 (CERTIFICATE_VERIFY_FAILED)."
+    if name in ("ServerNotFoundError", "TransportError", "TimeoutError", "ConnectionError"):
+        return "구글에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."
+    return f"구글 드라이브 오류 ({name}{' ' + status if status else ''})"
+
+
+def pick_token(cfg: dict) -> str:
+    """이미 정해 둔 로그인이 있으면 그것, 없으면 구글 MCP 로그인. 드라이브 권한이 있어야 한다."""
+    found = False
+    for p in (cfg.get("token_path"), GOOGLE_TOKEN):
+        if p and Path(p).is_file():
+            found = True
+            try:
+                scopes = json.loads(Path(p).read_text(encoding="utf-8")).get("scopes") or []
+            except (ValueError, OSError):
+                continue
+            if isinstance(scopes, str):
+                scopes = scopes.split()
+            if "https://www.googleapis.com/auth/drive" in scopes:
+                return str(p)
+    if found:
+        raise LinkError("구글 로그인에 드라이브 권한이 없어요. 구글 연결을 다시 하면서 드라이브 권한을 체크해 주세요.")
+    raise LinkError("구글 연결이 먼저 필요해요. 안티에게 «구글 연결해 줘»라고 한 뒤 다시 해 주세요 (연수자료 2-3).")
+
+
+def check_folder(svc, folder_id: str) -> list[str]:
+    """층 폴더 이름 목록. 아무것도 올리거나 바꾸지 않는다."""
+    info = svc.files().get(fileId=folder_id, fields="mimeType,capabilities(canAddChildren)", supportsAllDrives=True).execute()
+    if info["mimeType"] != "application/vnd.google-apps.folder":
+        raise LinkError("폴더가 아니라 파일 링크예요. 1층·2층… 폴더가 들어 있는 폴더의 링크를 붙여 넣어 주세요.")
+    kids = [f for f in list_children(svc, folder_id)
+            if f["mimeType"].endswith("folder") and re.fullmatch(r"\d+층", f["name"])]
+    if not kids:
+        raise LinkError("이 폴더 안에 «1층», «2층» 같은 폴더가 없어요. 층 폴더들이 들어 있는 바깥 폴더의 링크를 붙여 넣어 주세요.")
+    for f in kids:
+        if not (f.get("capabilities") or {}).get("canAddChildren"):
+            raise LinkError("폴더가 «보기 전용»이에요. 폴더 담당 선생님께 링크 공유를 «편집자»로 바꿔 달라고 해 주세요.")
+    return sorted({f["name"] for f in kids}, key=lambda n: int(n[:-1]))
+
+
+def connect(link: str, output_dir: str) -> list[str]:
+    """링크를 확인하고, 될 때만 이 PC 의 설정에 저장한다. 실패하면 예전 설정이 그대로 남는다."""
+    folder_id, key = parse_link(link)
+    try:
+        cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        cfg = {}
+    except ValueError:
+        raise LinkError("포스터 설정 파일이 깨져 있어요. 안티에게 «포스터 설정을 확인해 줘»라고 해 주세요.")
+    new = dict(cfg, drive_parent_id=folder_id, drive_resource_key=key, token_path=pick_token(cfg),
+               output_dir=output_dir or cfg.get("output_dir") or "")
+    if not new["output_dir"]:
+        raise LinkError("포스터를 저장할 폴더를 골라 주세요.")
+    new["floors"] = check_folder(drive_service(new), folder_id)
+    Path(new["output_dir"]).mkdir(parents=True, exist_ok=True)
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CONFIG_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(new, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, CONFIG_FILE)
+    return new["floors"]
+
+
 def load_config() -> dict:
     if not CONFIG_FILE.exists():
         sys.exit(f"설정 파일이 없습니다: {CONFIG_FILE}")
-    return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    return json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))
 
 
 def one_month_later(d: date) -> date:
@@ -61,14 +162,37 @@ def drive_service(cfg):
     creds = Credentials.from_authorized_user_file(cfg["token_path"])
     if not creds.valid:
         creds.refresh(Request())
-    return build("drive", "v3", credentials=creds)
+    svc = build("drive", "v3", credentials=creds)
+    if cfg.get("drive_resource_key"):                # 예전에 만든 공유 폴더는 링크에 열쇠가 하나 더 붙는다
+        svc._http.http = _KeyHttp(svc._http.http, f"{cfg['drive_parent_id']}/{cfg['drive_resource_key']}")
+    return svc
+
+
+class _KeyHttp:
+    """모든 요청에 X-Goog-Drive-Resource-Keys 를 붙인다."""
+
+    def __init__(self, http, value):
+        self._inner, self._value = http, value
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def request(self, uri, method="GET", body=None, headers=None, **kw):
+        return self._inner.request(uri, method, body=body,
+                                   headers={**(headers or {}), "X-Goog-Drive-Resource-Keys": self._value}, **kw)
 
 
 def list_children(svc, folder_id):
     q = f"'{folder_id}' in parents and trashed=false"
-    res = svc.files().list(q=q, fields="files(id,name,mimeType,webViewLink)",
-                           supportsAllDrives=True, includeItemsFromAllDrives=True).execute()
-    return res["files"]
+    out, page = [], None
+    while True:                                      # 100개가 넘으면 나눠서 온다 — 끝까지 읽어야 같은 이름을 놓치지 않는다
+        res = svc.files().list(q=q, fields="nextPageToken,files(id,name,mimeType,capabilities(canAddChildren))",
+                               pageSize=1000, pageToken=page,
+                               supportsAllDrives=True, includeItemsFromAllDrives=True).execute()
+        out += res["files"]
+        page = res.get("nextPageToken")
+        if not page:
+            return out
 
 
 def floor_folders(svc, cfg, floors):
@@ -89,13 +213,29 @@ def floor_folders(svc, cfg, floors):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file", nargs="?", help="올릴 포스터 파일 (png/pdf)")
-    ap.add_argument("--제목", required=True)
+    ap.add_argument("--제목")
+    ap.add_argument("--연결", action="store_true", help="위젯 전용 — 표준입력으로 받은 폴더 링크를 확인하고 저장")
+    ap.add_argument("--연결확인", action="store_true", help="저장된 층 폴더가 보이는지만 확인")
     ap.add_argument("--마감", help="공문에 못 박힌 마감일 YYYY-MM-DD (없으면 만든 날+1개월)")
     ap.add_argument("--만든날", help="기본은 오늘 YYYY-MM-DD")
     ap.add_argument("--층", nargs="+", help="예: 1 3  (또는 1층 3층)")
     ap.add_argument("--올리기", action="store_true", help="실제로 올린다. 없으면 미리보기만")
     ap.add_argument("--이름만", action="store_true", help="파일 이름만 만들어 보여 준다")
     a = ap.parse_args()
+
+    if a.연결 or a.연결확인:
+        if a.연결:
+            given = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+            floors = connect(given.get("link", ""), given.get("output_dir", ""))
+        else:
+            cfg = load_config()
+            if not cfg.get("drive_parent_id"):
+                raise LinkError("층 폴더가 아직 연결되지 않았어요. 바로가기 위젯 [포스터]에서 링크를 붙여 넣어 주세요.")
+            floors = check_folder(drive_service(cfg), cfg["drive_parent_id"])
+        print("RESULT_JSON", json.dumps({"connected": True, "floors": floors}, ensure_ascii=False))
+        return
+    if not a.제목:
+        ap.error("--제목 을 주세요")
 
     created = date.fromisoformat(a.만든날) if a.만든날 else date.today()
     deadline = date.fromisoformat(a.마감) if a.마감 else None
@@ -113,6 +253,8 @@ def main():
         sys.exit(f"png/pdf/jpg 만 올립니다: {ext}")
 
     cfg = load_config()
+    if not cfg.get("drive_parent_id") or not cfg.get("token_path"):
+        raise LinkError("층 폴더가 아직 연결되지 않았어요. 바로가기 위젯 [포스터]에서 링크를 붙여 넣어 주세요.")
     svc = drive_service(cfg)
     targets = floor_folders(svc, cfg, a.층)
 
@@ -145,4 +287,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        print("RESULT_JSON", json.dumps({"error": safe_error(e)}, ensure_ascii=False))
+        sys.exit(1)

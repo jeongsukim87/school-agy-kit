@@ -10,8 +10,10 @@
     },
     {
       "path": "drive_upload.py",
-      "sha256": "6ec0d62748afac05eb56e56bb20bc65483d2a08e0562b33797d866fc6203c27d",
-      "replaces": []
+      "sha256": "935d280ef0788b31c92d2905007d418d9841e3fad2b111cce1019c727640817e",
+      "replaces": [
+        "6ec0d62748afac05eb56e56bb20bc65483d2a08e0562b33797d866fc6203c27d"
+      ]
     },
     {
       "path": "edufine_common.py",
@@ -104,7 +106,7 @@
     },
     {
       "path": "widget/바로가기위젯.pyw",
-      "sha256": "f54bb9d4df563152135743bb87a704a2cdb1f5e0197f1df9df68492798cf388e",
+      "sha256": "25a2ca32f2e0a4bbb920f4c99e0ef8e6de60549aa15106109beafc6bc090799e",
       "replaces": [
         "172e7be9c58bb3f19026208cc8eab02333a1c7db0efcd48446d518829d4633e4",
         "da59ded89944cf7added54c042942b97eed9202f1ad3d90b8c0b4ad5557cadeb",
@@ -121,18 +123,9 @@
         "6e93ec3027dab6c30973200a0b22ca43502a958560bbfe5b749cf336a94b749b",
         "8381a0ccd0077bc830811c2f5698d1c709489e4cec6d456d50c8daa8ed854296",
         "43bc2327eff93f8ddf8f895aab7bb1c043d0df2cf46d17e23e36170c1d4f9c83",
-        "750764562b687aebeb8267a42e041282ff6564249bdf6e3ca1593722b51f0aa2"
+        "750764562b687aebeb8267a42e041282ff6564249bdf6e3ca1593722b51f0aa2",
+        "f54bb9d4df563152135743bb87a704a2cdb1f5e0197f1df9df68492798cf388e"
       ]
-    },
-    {
-      "path": "widget/시간표_엔진.py",
-      "sha256": "3f2915a5fc6e55c99eac01d283572044e174f8f7206aaeff6fc2e78196e269ea",
-      "replaces": []
-    },
-    {
-      "path": "widget/시간표위젯.pyw",
-      "sha256": "9140f9655b0a5c407061928ba16d576abca73d61aff1e50d8daa9bd18ca076c8",
-      "replaces": []
     },
     {
       "path": "widget/시트연동.py",

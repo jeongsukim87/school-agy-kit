@@ -3,7 +3,7 @@ name: 리모트
 description: "agy remote-control 명령으로 리모트 컨트롤을 켜고 상태를 확인하고 끈다. «리모트 켜 줘», «리모트 상태 보여 줘», «리모트 꺼 줘», «폰에서 연결할 수 있게 해 줘» 라고 하면 실행."
 ---
 
-# 리모트 — 폰 웹에서 내 컴퓨터의 안티그래비티 쓰기
+# 리모트 — 휴대폰 앱에서 내 컴퓨터의 안티그래비티 쓰기
 
 ## 1. 안전 수칙과 켜기 전 상태 확인
 
@@ -16,7 +16,7 @@ description: "agy remote-control 명령으로 리모트 컨트롤을 켜고 상�
    & "$env:USERPROFILE\.gemini\bin\agy.exe" remote-control status
    ```
 
-   실제로 켜져 있어도 `not registered`가 나올 수 있다. 연결 여부는 3절의 웹 목록에 기기 이름이 보이는지로 판단한다. 상태를 보고할 때 이메일이나 계정 정보는 옮겨 적지 않는다.
+   실제로 켜져 있어도 `not registered`가 나올 수 있다. 연결 여부는 3절의 앱 컴퓨터 목록에 기기 이름이 보이는지로 판단한다. 상태를 보고할 때 이메일이나 계정 정보는 옮겨 적지 않는다.
 
 ## 2. 리모트 켜기
 
@@ -26,16 +26,18 @@ description: "agy remote-control 명령으로 리모트 컨트롤을 켜고 상�
    & "$env:USERPROFILE\.gemini\bin\agy.exe" remote-control start --session --name "학교PC"
    ```
 
-2. `--session`은 연수 기본값이다. 로그아웃하면 리모트가 멈춘다. 이 옵션을 빼면 부팅할 때마다 시작한다.
-3. `Access is denied`가 뜨면 성공으로 단정하지 말고 PC 상태와 웹 목록을 함께 확인하세요. 자동 등록 여부는 (실측 후 확정).
+2. `--session`은 연수 기본값이다. 로그아웃하면 리모트가 멈춘다. 컴퓨터를 켤 때마다 자동으로 시작하게 하려면 `--session`을 빼고 **관리자 권한 PowerShell**에서 실행한다.
+3. `Access is denied`가 뜨면 관리자 권한이 없는 것이다. 성공으로 단정하지 말고 앱의 컴퓨터 목록에서 확인한다.
+4. 앱에서 QR 코드로 연결할 때는 컴퓨터 안티의 **Settings → Environments → Enable Remote Control**을 켜면 «Device name» 옆에 QR 코드가 나온다. QR 코드와 연결 링크는 비밀번호처럼 다루고 캡처하거나 대화에 붙이지 않는다.
 
 ## 3. 폰에서 연결 확인하고 시험하기
 
-1. 폰 브라우저에서 [안티그래비티 웹](https://antigravity.google.com)에 학교 컴퓨터와 같은 구글 계정으로 로그인한다.
-2. 처음에 안내 화면이 나오면 **Next**를 누른다. 왼쪽 아래에 초록 점이 붙은 컴퓨터 이름 단추를 누르고, **Remote Control Instances** 목록에서 학교 컴퓨터 이름이 보이는지 확인한 뒤 선택한다.
-3. **학교 컴퓨터에서 작업하려면 입력창 위의 «This Computer (Runs on this machine)»를 반드시 선택한다.** 같은 곳의 «Remote (Runs in a cloud environment)»는 구글 클라우드에서 실행된다.
+1. 휴대폰에 공식 앱 **Google Antigravity**를 설치하게 안내한다: [안드로이드](https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity) · [아이폰](https://apps.apple.com/app/google-antigravity/id6825611661). 안드로이드 14, iOS 26 이상이 필요하다. 이름이 비슷한 다른 회사 앱을 받지 않도록 이 주소를 쓴다.
+2. 학교 컴퓨터와 **같은 구글 계정**으로 로그인한다. 맨 위 **All devices**를 눌러 컴퓨터를 고른다. 없으면 **Connect a Computer… → Scan QR code**로 컴퓨터 안티 **Settings → Environments**의 QR 코드를 찍는다.
+3. 목록의 **Remote**는 구글 클라우드다. 학교 컴퓨터에서 일하려면 반드시 **컴퓨터 이름**을 고른다.
 4. 폰에서 `/점검`을 보내면 학교 컴퓨터에서 실행되고 약 1분 뒤 폰에 결과 표가 온다.
-5. 자리를 비울 때는 Windows 화면 잠금(`Win+L`)을 안내한다.
+5. 앱의 **Settings → Connected machines → Require authentication**(연결 전 화면 잠금 확인)은 켜 둔다. 앱을 설치할 수 없는 휴대폰은 [안티그래비티 웹](https://antigravity.google.com)을 쓴다.
+6. 자리를 비울 때는 Windows 화면 잠금(`Win+L`)을 안내한다.
 
 ## 4. 연수 뒤 리모트 끄기
 
@@ -53,4 +55,4 @@ description: "agy remote-control 명령으로 리모트 컨트롤을 켜고 상�
 - 실명, 이메일, 연락처, 인증서 이름, 학교 이름은 기기 별명이나 화면·저장소에 적지 않는다. 학생 자료는 건수로만 보고한다.
 - 리모트 켜기·끄기 및 원격에서 보내기·상신·결재요청·삭제 작업을 할 때는 대상과 내용을 미리 보여 주고 선생님이 «예»라고 답한 뒤에만 실행한다.
 
-종료 후 `remote-control status`와 웹 목록을 함께 확인하세요. 표시가 다르면 종료 여부를 단정하지 말고 해당 PC에서 확인하세요.
+종료 후 `remote-control status`와 앱의 컴퓨터 목록을 함께 확인하세요. 표시가 다르면 종료 여부를 단정하지 말고 해당 PC에서 확인하세요.

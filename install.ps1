@@ -176,7 +176,7 @@ function Get-WorkTextHash {
 }
 
 function Install-WorkUpdate {
-    # 출장·시간표·품의 훑기 등 추가 기능을 업무 폴더에 넣습니다.
+    # 출장·품의 훑기 등 추가 기능을 업무 폴더에 넣습니다.
     # 사용자가 고친 파일이 하나라도 있으면 아무것도 바꾸지 않고 $false를 돌려줍니다.
     param([string]$Folder, [string]$Assets)
 
@@ -397,7 +397,7 @@ if (Test-Path -LiteralPath $WorkRoot) {
     if (($WorkRepoUrl.TrimEnd('/') -replace '\.git$', '') -eq 'https://github.com/workcalmkite-hue/neis-automation-kit' -and
         ($PrepareOnly -or $All -or -not $Only -or '40' -in $requestedNumbers)) {
         if (Install-WorkUpdate $WorkRoot (Join-Path $PSScriptRoot 'work-update')) {
-            Write-Host '출장·시간표·품의 등 추가 기능을 확인했습니다.'
+            Write-Host '출장·품의 등 추가 기능을 확인했습니다.'
         } elseif (-not $git -or -not (Install-ClickConfirmation $WorkRoot $git.Source (Join-Path $PSScriptRoot 'widget-update'))) {
             Write-Warning '바로가기 위젯 버전이 다르거나 Git이 없어 실행 확인을 적용하지 못했습니다. 기존 파일을 유지합니다.'
         } elseif (Test-Path -LiteralPath (Join-Path $WorkRoot 'widget\widget_connection.py') -PathType Leaf) {
@@ -408,7 +408,7 @@ if (Test-Path -LiteralPath $WorkRoot) {
             }
         }
         if (-not (Test-Path -LiteralPath (Join-Path $WorkRoot 'main_chuljang.py') -PathType Leaf)) {
-            Write-Warning '업무 폴더에 고친 파일이 있거나 버전이 달라 출장·시간표 등 추가 기능을 넣지 않았습니다. 새 폴더를 -WorkRoot로 지정하면 전체 기능을 받을 수 있습니다.'
+            Write-Warning '업무 폴더에 고친 파일이 있거나 버전이 달라 출장·품의 등 추가 기능을 넣지 않았습니다. 새 폴더를 -WorkRoot로 지정하면 전체 기능을 받을 수 있습니다.'
         }
     }
 } else {

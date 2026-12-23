@@ -57,7 +57,7 @@
     },
     {
       "name": "school-google",
-      "description": "캘린더 연결과 포스터 제작을 돕습니다. 드라이브는 기존 권한이 필요하며 시트·문서 MCP는 준비 중입니다.",
+      "description": "캘린더·시트·문서·드라이브 연결과 A4 포스터 제작·층별 드라이브 업로드를 돕습니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
@@ -67,7 +67,7 @@
     },
     {
       "name": "school-hwp",
-      "description": "한글 설치와 MCP 목록을 확인합니다. 자동 연결과 문서 읽기는 준비 중(실측 후 확정)입니다.",
+      "description": "한글 MCP(hwp-mcp)를 연결해 문서를 읽고 .hwpx 양식을 채웁니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
@@ -107,7 +107,7 @@
     },
     {
       "name": "school-remote",
-      "description": "폰이나 다른 기기의 웹에서 이 컴퓨터의 안티그래비티에 일을 시키는 리모트 컨트롤을 관리합니다.",
+      "description": "휴대폰 앱이나 다른 기기에서 이 컴퓨터의 안티그래비티에 일을 시키는 리모트 컨트롤을 관리합니다.",
       "version": "0.1.0",
       "source": {
         "type": "archive",
