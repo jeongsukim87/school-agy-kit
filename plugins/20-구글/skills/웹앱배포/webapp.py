@@ -254,10 +254,47 @@ def next_button(names, title, email="", skip=()):
     return None
 
 
+def chrome_command(email):
+    """크롬 프로필이 여럿이면 시트 주인 계정의 프로필로 여는 명령. 못 찾으면 None. 계정은 이 컴퓨터 안에서 비교만 한다."""
+    if not email:
+        return None
+    try:
+        import winreg
+        state = Path(os.environ["LOCALAPPDATA"], "Google", "Chrome", "User Data", "Local State")
+        profile = json.loads(state.read_text(encoding="utf-8"))["profile"]
+        mine = [d for d, info in profile["info_cache"].items() if (info.get("user_name") or "").lower() == email.lower()]
+        if not mine:
+            return None
+        folder = profile.get("last_used") if profile.get("last_used") in mine else mine[0]
+        for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                exe = winreg.QueryValue(root, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe").strip('"')
+            except OSError:
+                continue
+            if exe and Path(exe).is_file():
+                return [exe, f"--profile-directory={folder}"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def open_page(url, email=""):
+    command = chrome_command(email)
+    if command:
+        try:
+            subprocess.Popen(command + [url])
+            return
+        except OSError:
+            pass
+    webbrowser.open(url)
+
+
 def approve(url, title, email="", hosts=HOSTS, opened=None, limit=90, done=None):
     """웹앱 권한 화면의 단추를 대신 누른다. 구글 비밀번호는 치지 않는다."""
     done = done or (lambda: ready(url))
-    (opened or webbrowser.open)(url)
+    show = opened or (lambda page: open_page(page, email))
+    show(url)
+    seen, shown = time.time(), 1
     try:
         from pywinauto import Desktop
     except ImportError:
@@ -275,6 +312,7 @@ def approve(url, title, email="", hosts=HOSTS, opened=None, limit=90, done=None)
                 names = [(c.element_info.control_type, c.element_info.name or "") for c in items]
                 if not any(title in name for _, name in names) and not any("권한 검토" in n or "review permissions" in n.lower() for _, n in names):
                     continue  # 우리 웹앱 화면이 아니다
+                seen = time.time()
                 place = address.split("?")[0]
                 skip = {i for i, (kind, name) in enumerate(names) if pressed.get((place, name), 0) >= 2
                         or (kind == "CheckBox" and items[i].get_toggle_state() == 1)}
@@ -292,6 +330,9 @@ def approve(url, title, email="", hosts=HOSTS, opened=None, limit=90, done=None)
                 break
             except Exception:  # 화면이 바뀌는 중이면 다음에 다시 본다
                 continue
+        if time.time() - seen > 20 and shown < 3:  # 창이 닫혔거나 다른 탭에 가렸다
+            show(url)
+            seen, shown = time.time(), shown + 1
         if time.time() - checked > 6:
             checked = time.time()
             if done():
@@ -307,7 +348,9 @@ def wait_ready(url, title, email=""):
     say("처음 한 번 필요한 권한 승인을 대신 누르고 있습니다. 잠깐 마우스를 쉬어 주세요.")
     if approve(url, title, email):
         return
-    say("단추를 다 누르지 못했습니다. 열린 창에서 [권한 검토] → 내 계정 → [고급] → 이동 → [허용] 을 눌러 주세요. 누르시면 저절로 이어집니다.")
+    say("단추를 다 누르지 못했습니다. 아래 주소를 «구글 연결 때 로그인한 계정»의 크롬 창에 붙여 열고 [권한 검토] → 내 계정 → [고급] → 이동 → [허용] 을 눌러 주세요. 누르시면 저절로 이어집니다.")
+    say("[권한 검토] 단추가 안 보이면 다른 계정의 창입니다. 크롬 오른쪽 위 동그라미에서 계정을 바꿔 여세요.")
+    say(url)
     end = time.time() + 300
     while time.time() < end:
         if ready(url):
