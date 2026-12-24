@@ -146,6 +146,14 @@ def lift(handles):
             u.SetWindowPos(W.HWND(h),W.HWND(-1),0,0,0,0,0x13)   # HWND_TOPMOST, 자리·크기·활성 그대로
 
 
+def restore_minimized(verified):
+    """화면 조작 도구나 «바탕 화면 보기»가 위젯을 최소화하면 되돌릴 버튼이 없다.
+    그림은 남아 있어 켜진 것처럼 보이지만 정렬에서 빠지므로, 활성화하지 않고 되살린다."""
+    for h,_,_ in widget_windows(verified, folded_only=False).values():
+        if u.IsWindowVisible(h) and u.IsIconic(h):
+            u.ShowWindowAsync(W.HWND(h),4)      # SW_SHOWNOACTIVATE
+
+
 class Dock:
     def __init__(self):
         self.root = r = tk.Tk()
@@ -599,6 +607,7 @@ class Dock:
         self.arrange()
 
     def arrange(self):
+        restore_minimized(self.verified)
         self.free.clear()
         self.pressed = None
         self.layout()
@@ -752,6 +761,7 @@ class Dock:
             self.layout()
         if not down and time.monotonic()-self.lifted > 1:
             self.lifted = time.monotonic()
+            restore_minimized(self.verified)
             own = [int(self.root.wm_frame(),16)] if self.root.winfo_ismapped() else []
             lift(own+[h for h,_,_ in now.values()])
 
