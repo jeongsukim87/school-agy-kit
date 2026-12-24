@@ -3,38 +3,38 @@
 윈도우에서 안티그래비티가 지시를 받고 직접 실행한 뒤 결과를 확인합니다. MCP와 구글 등 모든 연결도 안티그래비티가 맡습니다. 기본 실습과 점검에는 별도 AI 구독이 필요 없습니다.
 
 윈도우에서 안티그래비티로 나이스·에듀파인 등 학교업무를 돕는 연수용 키트입니다.  
-바탕화면의 `obsidian` 작업 폴더에 파이썬 업무 도구를 두고, 안티그래비티에 플러그인을 설치합니다.  
-처음에는 기본 플러그인만 설치해 `/점검`으로 준비 상태를 보고, 필요한 기능을 하나씩 추가할 수 있습니다.
+바탕화면의 `Anti_obsidian` 작업 폴더에 파이썬 업무 도구를 두고, 안티그래비티에 플러그인을 설치합니다.  
+첫 프롬프트를 보내면 플러그인 12개를 한 번에 설치하고, `/점검`으로 준비 상태를 봅니다.
 
 ## 설치 순서
 
-**연수 전**에 크롬과 안티그래비티를 설치하고 2단계 인증 설정을 마친 개인 Google 계정으로 로그인하세요. 입력칸이 보이면 사전 준비는 끝입니다. Git과 파이썬은 미리 깔 필요가 없습니다. 업무 폴더도 설치기가 만듭니다.
+**연수 전**에 크롬, Git, 안티그래비티를 설치하고 2단계 인증 설정을 마친 개인 Google 계정으로 로그인하세요. 입력칸이 보이면 사전 준비는 끝입니다. 파이썬은 미리 깔 필요가 없습니다. 업무 폴더도 설치기가 만듭니다.
 
 ### 연수 당일 · 첫 프롬프트 보내기
 
-새 대화에 아래 상자를 통째로 보내고 설치 목록을 확인한 뒤 «예»라고 한 번 답하세요. 명령 승인 창에서는 목록과 맞는지 확인하고 **Allow(허용)**를 누르세요. 비밀번호는 직접 입력하세요. 나이스 인증서 프로그램 설치 때 윈도우에서 프로그램 이름을 확인하고 «예»를 누르세요.
+새 대화에 아래 상자를 통째로 보내세요. 안티가 끝까지 설치합니다. 명령 승인 창이 뜨면 설치 작업이 맞는지 확인하고 **Allow(허용)**를 누르세요. 비밀번호는 직접 입력하세요. 나이스 인증서 프로그램 설치 때 윈도우에서 프로그램 이름을 확인하고 «예»를 누르세요.
 
 ~~~text
 이 윈도우 PC에 연수용 안티그래비티 키트를 설치하고, 실제로 준비됐는지 네가 확인해 줘. 명령 실행과 결과 확인은 네가 맡아 줘. 나는 로그인·암호 입력·윈도우 승인·앱 다시 켜기를 직접 할게.
 
-1. 먼저 읽기만 해 줘. PowerShell에서 [Environment]::GetFolderPath('DesktopDirectory')로 실제 바탕화면을 찾아. 현재 열린 폴더에 설치하지 마. 바탕화면의 school-agy-kit은 설치 도구, obsidian은 업무 폴더야. 폴더가 없으면 “새로 설치”로 분류하고, 기존 폴더만 출처를 확인해. git --version, winget --version, agy --version, uv --version을 각각 확인해. 도구를 실행할 권한이 없으면 가능한 것처럼 말하지 말고 필요한 권한과 누를 곳을 알려 줘.
+1. 먼저 읽기만 해 줘. PowerShell에서 [Environment]::GetFolderPath('DesktopDirectory')로 실제 바탕화면을 찾아. 현재 열린 폴더에 설치하지 마. 바탕화면의 school-agy-kit은 설치 도구, Anti_obsidian은 업무 폴더야. 폴더가 없으면 “새로 설치”로 분류하고, 기존 폴더만 출처를 확인해. git --version(안 보이면 C:\Program Files\Git\cmd\git.exe, C:\Program Files (x86)\Git\cmd\git.exe, "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe" 존재 여부까지 함께 확인), winget --version, agy --version, uv --version을 각각 확인해. 도구를 실행할 권한이 없으면 가능한 것처럼 말하지 말고 필요한 권한과 누를 곳을 알려 줘.
 
-2. 받을 주소, 설치 위치, 새로 설치할 항목을 쉬운 말로 한 번에 보여 줘. 내가 새 메시지로 “예”라고 하면 아래 순서대로 직접 실행해 줘. 확인된 항목은 건너뛰고, 승인 범위가 같으면 단계마다 다시 묻지 마. 직접 입력할 부분에서만 “선생님 차례”와 누를 곳을 알려 주고, 내가 마치면 그 단계부터 이어 가. 암호나 인증 코드는 채팅으로 받지 마.
+2. 받을 주소와 설치 위치를 한 줄로 안내하고, 나에게 따로 묻지 말고 아래 순서대로 바로 끝까지 실행해 줘. 이미 확인된 항목은 건너뛰고, 직접 로그인·암호 입력·윈도우 승인·앱 다시 켜기가 필요할 때만 “선생님 차례”와 누를 곳을 알려 줘. 내가 마치면 그 단계부터 이어 가. 암호나 인증 코드는 채팅으로 받지 마.
 
-3. Git이 없고 winget이 있으면 winget install -e --id Git.Git --source winget 을 실행해. winget도 없으면 https://git-scm.com/download/win 에서 내가 설치하도록 안내한 뒤 Git 버전을 다시 확인해. 새 도구가 인식되지 않으면 설치 경로를 확인해 현재 창의 PATH에만 반영해. agy가 안 보이면 "$env:USERPROFILE\.gemini\bin\agy.exe"가 있는지 확인하고 그 파일로 --version을 다시 확인해. 필요한 경우에만 그 파일의 install 명령으로 등록해. 설치와 확인은 같은 PowerShell 환경에서 진행해. Git 또는 agy를 확인할 수 없으면 원인과 다음 행동을 알려 주고 멈춰.
+3. Git 확인(이미 있으면 절대 다시 설치하지 마): 1단계에서 git --version이 되거나 기본 경로(C:\Program Files\Git\cmd\git.exe, C:\Program Files (x86)\Git\cmd\git.exe, "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe") 중 어느 곳에서라도 git.exe가 확인되면 Git은 이미 설치된 것이므로 절대로 다시 설치하지 말고 건너뛰어(PATH에 아직 안 잡혔으면 확인한 git.exe의 폴더를 현재 PowerShell 세션의 $env:PATH에 추가해 바로 사용해). 정말로 위 경로 어디에도 Git이 없을 때만 winget이 있으면 winget install -e --id Git.Git --source winget --accept-source-agreements --accept-package-agreements 을 시도하고, winget이 없거나 설치가 실패·지연되면 바로 멈추고 나에게 https://git-scm.com/download/win (연수자료 0-2 ②)에서 직접 설치한 뒤 “Git 설치 끝”이라고 알려 달라고 안내해. 설치 직후 같은 창에서는 PATH가 안 바뀌므로 전체 경로(예: C:\Program Files\Git\cmd\git.exe)로 실행하거나 새 PowerShell 창을 열어 버전을 다시 확인해. agy가 안 보이면 "$env:USERPROFILE\.gemini\bin\agy.exe"가 있는지 확인하고 그 파일로 --version을 다시 확인해. 필요한 경우에만 그 파일의 install 명령으로 등록해. 설치와 확인은 같은 PowerShell 환경에서 진행해. Git 또는 agy를 확인할 수 없으면 원인과 다음 행동을 알려 주고 멈춰.
 
-4. 설치 도구가 없으면 바탕화면에서 git clone https://github.com/jeongsukim87/school-agy-kit.git school-agy-kit 을 실행해. 기존 폴더는 원격 origin이 같은 저장소인지 확인해. README.md의 설치 안내와 install.ps1을 확인하고 marketplace.json, plugins\00-기본\plugin.json, widget-update\connection.patch, widget-update\confirm.patch, widget-update\widget_connection.py가 있는지 봐. 기존 설치 도구가 구버전이면 변경 사항이 없고 원격이 맞는지 확인하고, 내가 업데이트에 따로 동의할 때만 git pull --ff-only 후 다시 검사해. 출처가 다르거나 파일이 빠졌으면 덮어쓰지 말고 알려 줘. 기존 obsidian도 https://github.com/workcalmkite-hue/neis-automation-kit 출처와 setup.ps1, requirements.txt를 확인해. 없으면 빈 폴더도 만들지 마. 설치기가 업무 프로그램을 받아야 해.
+4. 설치 도구가 없으면 바탕화면에서 3단계에서 확인한 Git으로 git clone https://github.com/jeongsukim87/school-agy-kit.git school-agy-kit 을 실행해. 폴더가 이미 있으면 원격 origin이 같은 저장소인지 확인해. README.md의 설치 안내와 install.ps1을 확인하고 marketplace.json과 plugins 아래 12개 플러그인 폴더(00-기본~70-깃허브)가 모두 있는지 봐. widget-update\connection.patch와 widget-update\widget_connection.py는 키트에 포함된 경우에만 확인하고 없어도 중단하지 마. 이미 받아 둔 설치 도구에 업데이트가 필요하면 변경 사항이 없고 원격이 맞는지 확인하고, 내가 최신 받기에 따로 동의할 때만 git pull --ff-only 후 다시 검사해. 출처가 다르거나 파일이 빠졌으면 덮어쓰지 말고 알려 줘. Anti_obsidian 폴더가 이미 있으면 https://github.com/workcalmkite-hue/neis-automation-kit 출처와 setup.ps1, requirements.txt를 확인해. 없으면 빈 폴더도 만들지 마. 설치기가 업무 프로그램을 받아야 해.
 
-5. agy plugin list --json으로 school-basic 등록 여부와 활성 상태를 확인해. 조회 실패를 미설치로 보지 마. 미설치라면 방금 확인한 school-agy-kit 폴더에서 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 을 실행하고 끝날 때까지 기다려. 기본 기능이 이미 있고 업무 환경만 빠졌다면 같은 명령 끝에 -PrepareOnly를 붙여 실행해. 꺼져 있으면 agy plugin enable school-basic 으로 켜 줘. 설치 실패 시 종료 코드와 개인정보를 뺀 오류 한 줄을 확인한 뒤 해당 단계에서 멈춰. 정책을 바꾸거나 기존 파일을 삭제하지 마.
+5. agy plugin list --json으로 연수 키트 12개 플러그인(school-basic, school-work-portal, school-neis-bokmu, school-neis-attendance, school-edufine, school-google, school-hwp, school-messenger, school-widget, school-codex, school-remote, school-github)의 등록 여부와 활성 상태를 확인해. 조회 실패를 미설치로 보지 마. 하나라도 미설치라면 방금 확인한 school-agy-kit 폴더에서 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -All -WorkRoot (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Anti_obsidian') 을 실행하고 끝날 때까지 기다려. 12개가 이미 모두 설치돼 있고 업무 환경만 빠졌다면 -All 대신 -PrepareOnly를 붙여 실행해. 설치됐는데 꺼져 있는 키트 플러그인은 각각 agy plugin enable <등록이름> 으로 켜 줘. 설치 실패 시 종료 코드와 개인정보를 뺀 오류 한 줄을 확인한 뒤 해당 단계에서 멈춰. 컴퓨터에 저장된 실행 정책을 바꾸거나 기존 파일을 삭제하지 마(명령에 붙은 -ExecutionPolicy는 이번 한 번에만 적용돼).
 
-6. uv가 없으면 winget이 있을 때만 winget install -e --id astral-sh.uv --source winget 을 실행하고 버전을 확인해. 업무 폴더의 .\.venv\Scripts\python.exe로 파이썬 버전과 Playwright의 Chromium 실행 파일이 존재하는지 확인해. neis_cert.py가 있으면 이 파이썬으로 neis_cert.py를 실행해 인증서 프로그램 설치 여부만 확인해. 프로그램 미설치가 확실하고 처음 승인한 목록에 포함된 경우에만 neis_cert.py install을 한 번 실행하고 다시 확인해. 인증서 로그인이나 업무포털 접속은 하지 마.
+6. uv가 없으면 winget이 있을 때만 winget install -e --id astral-sh.uv --source winget --accept-source-agreements --accept-package-agreements 을 실행해. 설치 직후 같은 창에서는 PATH(윈도우가 명령을 찾는 폴더 목록)가 안 바뀌므로 전체 경로(예: & "$env:LOCALAPPDATA\Microsoft\WinGet\Links\uv.exe" --version)로 실행하거나 새 PowerShell 창을 열어 버전을 확인해. 업무 폴더의 .\.venv\Scripts\python.exe로 파이썬 버전과 Playwright의 Chromium 실행 파일이 존재하는지 확인해. neis_cert.py가 있으면 이 파이썬으로 neis_cert.py를 실행해 인증서 프로그램 설치 여부만 확인해. 프로그램 미설치가 확실하면 따로 묻지 말고 neis_cert.py install을 한 번 실행하고 다시 확인해. 인증서 로그인이나 업무포털 접속은 하지 마.
 
-7. agy plugin list --json을 다시 읽고 Git, agy, uv, 업무 폴더, 가상환경, Chromium, school-basic 활성화, 위젯 접속 메뉴 파일과 인증서 프로그램을 각각 확인해. 위젯은 widget\바로가기위젯.pyw의 접속 방식(net_select) 코드만 확인하고 실행하지 마. 결과는 ‘항목 | 확인한 근거 | 완료·실패·미확인 | 다음 행동’으로 짧게 보여 줘. 실제로 확인한 것만 완료로 적어. 설치가 중단됐으면 다음에 붙여 넣을 재개 문장 한 줄도 줘. 모두 준비됐다면 “안티를 완전히 껐다 켜고 바탕화면의 obsidian 폴더를 연 뒤 새 대화에서 /점검을 보내세요.”라고 안내해 줘.
+7. agy plugin list --json을 다시 읽고 Git, agy, uv, 업무 폴더, 가상환경, Chromium, 키트 플러그인 12개 활성화(몇/12 켜짐), 위젯 파일과 인증서 프로그램을 각각 확인해. 위젯은 widget\바로가기위젯.pyw(접속 방식 자동 선택 코드인 net_select 글자가 파일에 있는지)의 존재 여부만 확인하고 실행하지 마. 결과는 ‘항목 | 확인한 근거 | 완료·실패·미확인 | 다음 행동’으로 짧게 보여 줘. 실제로 확인한 것만 완료로 적어. 설치가 중단됐으면 다음에 붙여 넣을 재개 문장 한 줄도 줘. 모두 준비됐다면 “오른쪽 아래 작업표시줄 ^ → 안티 아이콘 오른쪽 클릭 → Quit으로 완전히 껐다 켠 뒤, 바탕화면의 Anti_obsidian 폴더를 열고 새 대화에서 2-2의 «설치 완료 자동 점검» 프롬프트(/점검)를 보내세요.”라고 안내해 줘.
 
-[개인정보] 개인·학교 식별 정보, 인증 정보와 설정값은 화면·채팅·깃허브에 노출하지 마. 업무 결과는 필요한 건수만 알려 줘.
+[개인정보] 개인·학교 식별 정보, 인증 정보와 설정값은 화면·채팅·깃허브에 노출하지 마. 학생 정보는 이름 없이 건수로만 말하고, 내가 부탁한 표·초안·결과물은 그대로 보여 줘.
 ~~~
 
-결과에 실패 또는 미확인이 있으면 같은 대화에서 “막힌 단계부터 확인하고 이어서 해 줘.”라고 보내세요. 기본 기능과 업무 폴더가 확인되면 앱을 완전히 다시 열고 바탕화면의 **obsidian** 폴더에서 새 대화로 **/점검**을 보내세요. 설치 중 실행 권한을 바꿨다면 원래대로 복원하세요.
+결과에 실패 또는 미확인이 있으면 같은 대화에서 “막힌 단계부터 확인하고 이어서 해 줘.”라고 보내세요. 기본 기능과 업무 폴더가 확인되면 앱을 완전히 다시 열고 바탕화면의 **Anti_obsidian** 폴더에서 새 대화로 **/점검**을 보내세요. 설치 중 실행 권한을 바꿨다면 원래대로 복원하세요.
 
 ### 안 될 때만 — 직접 설치
 

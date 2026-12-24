@@ -154,9 +154,10 @@
     },
     {
       "path": "main.py",
-      "sha256": "9e08aba96a20e042bf67bdfe67f34d7fbccee8451f533b7a05fb97d67c28278e",
+      "sha256": "7beca179724a15bde877a7902fd005b57e4b4b78b018926d2b2bb76bec4f8dfe",
       "replaces": [
-        "7d240798fb194120877557101feb71bc7525022f0443880ea719582da85ef967"
+        "7d240798fb194120877557101feb71bc7525022f0443880ea719582da85ef967",
+        "9e08aba96a20e042bf67bdfe67f34d7fbccee8451f533b7a05fb97d67c28278e"
       ]
     },
     {

@@ -367,8 +367,14 @@ if ($PSBoundParameters.ContainsKey('WorkRoot')) {
     if (-not $desktop) {
         Stop-Installation '바탕화면을 찾지 못했습니다. -WorkRoot에 작업 폴더 경로를 넣어 주세요.'
     }
-    $WorkRoot = Join-Path $desktop 'obsidian'
-    $workLabel = '바탕화면\obsidian'
+    # 업무 폴더 이름은 연수자료와 같은 Anti_obsidian. 예전 이름(obsidian)으로 이미 쓰고 있으면 그 폴더를 그대로 씁니다.
+    $workName = 'Anti_obsidian'
+    $oldRoot = Join-Path $desktop 'obsidian'
+    if (-not (Test-Path -LiteralPath (Join-Path $desktop $workName)) -and
+        (Test-Path -LiteralPath $oldRoot -PathType Container) -and
+        @(Get-MissingWorkFiles $oldRoot).Count -eq 0) { $workName = 'obsidian' }
+    $WorkRoot = Join-Path $desktop $workName
+    $workLabel = "바탕화면\$workName"
 }
 
 if (-not $PrepareOnly) {

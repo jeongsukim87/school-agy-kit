@@ -1090,6 +1090,18 @@ async def save_page(page: Page) -> tuple[str, str]:
 async def main():
     args = sys.argv[1:]
 
+    # 모르는 말이 붙으면 멈춘다 — --help 나 오타가 «이번 달 출결 넣기» 로 실행되지 않게
+    unknown = [a for a in args
+               if a not in ("--dry-run", "--future", "--holiday-ok")
+               and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a)]
+    if unknown:
+        print("쓰는 법: main.py [시작일 2026-09-14] [--dry-run] [--future] [--holiday-ok]")
+        print("  --dry-run    넣을 목록만 보여 주고 나이스는 열지 않습니다")
+        print("  --future     오늘 뒤의 날짜도 넣습니다")
+        print("  --holiday-ok 휴업일을 확인하지 못해도 넣습니다")
+        print("나이스는 열지 않았습니다.")
+        sys.exit(0 if set(unknown) <= {"--help", "-h"} else 2)
+
     print("=" * 52)
     print("🏫  나이스 출결 자동 입력기 v4.0")
     print("=" * 52)
