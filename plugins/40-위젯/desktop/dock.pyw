@@ -20,6 +20,8 @@ CONF = Path(os.environ["LOCALAPPDATA"]) / "SchoolWidgetLauncher" / "dock.json"
 ENUM = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
 u.GetAncestor.restype = W.HWND
 u.WindowFromPoint.restype = W.HWND
+u.GetWindow.restype = W.HWND
+u.GetWindow.argtypes = (W.HWND, W.UINT)
 
 
 class Monitor(C.Structure):
@@ -125,6 +127,25 @@ def folded_windows(verified):
     return widget_windows(verified)
 
 
+def buried(h):
+    """«항상 위» 표시는 있는데 일반 창 밑에 깔린 상태인지 (윈도우가 가끔 이렇게 남긴다)."""
+    above = u.GetWindow(W.HWND(h),3)      # GW_HWNDPREV
+    while above:
+        if u.IsWindowVisible(above) and not u.IsIconic(above) and not u.GetWindowLongW(above,-20) & 8:
+            cloaked = W.DWORD()
+            C.windll.dwmapi.DwmGetWindowAttribute(above,14,C.byref(cloaked),4)
+            if not cloaked.value:
+                return True
+        above = u.GetWindow(above,3)
+    return False
+
+
+def lift(handles):
+    for h in handles:
+        if u.GetWindowLongW(W.HWND(h),-20) & 8 and buried(h):
+            u.SetWindowPos(W.HWND(h),W.HWND(-1),0,0,0,0,0x13)   # HWND_TOPMOST, 자리·크기·활성 그대로
+
+
 class Dock:
     def __init__(self):
         self.root = r = tk.Tk()
@@ -177,6 +198,7 @@ class Dock:
         self.dragging = self.pressed = None
         self.targets = {}
         self.anim = {}
+        self.lifted = 0
         self.preview = None
         self.height = 0
         self.default()
@@ -728,6 +750,10 @@ class Dock:
             changed = True
         if changed or (now and not down):
             self.layout()
+        if not down and time.monotonic()-self.lifted > 1:
+            self.lifted = time.monotonic()
+            own = [int(self.root.wm_frame(),16)] if self.root.winfo_ismapped() else []
+            lift(own+[h for h,_,_ in now.values()])
 
 
 if __name__ == "__main__":
