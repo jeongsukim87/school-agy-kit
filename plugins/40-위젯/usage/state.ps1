@@ -70,12 +70,17 @@ function Save-State {
         }
     }catch{if($TestUI){throw}}
 }
+# 별칭이 비었거나 서비스 이름과 같으면 서비스 이름만 쓴다
+function Get-Label($rec){
+    if(!$rec.alias -or $rec.alias -eq $names[$rec.service]){return $names[$rec.service]}
+    "$($names[$rec.service]) · $($rec.alias)"
+}
 function Build-PickMenu {
     $menu=$mini.ContextMenu.Items[4]
     $menu.Items.Clear()
     $options=[ordered]@{off='끄기';auto='자동 추천'}
     foreach($rec in $A){
-        if(!$rec.hidden -and $rec.service -ne 'Claude'){$options[$rec.id]="$($names[$rec.service]) · $($rec.alias)"}
+        if(!$rec.hidden -and $rec.service -ne 'Claude'){$options[$rec.id]=Get-Label $rec}
     }
     foreach($key in $options.Keys){
         $opt=New-Object Windows.Controls.MenuItem

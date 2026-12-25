@@ -543,8 +543,7 @@ function Build-AccountMenu {
     $accountMenu.Items.Clear()
     foreach($acct in $A){
         $opt=New-Object Windows.Controls.MenuItem
-        $opt.Header=($names[$acct.service] + ' · ' + $acct.alias).Replace('_','__')
-        if($acct.alias -eq $names[$acct.service]){$opt.Header=$acct.alias}
+        $opt.Header=(Get-Label $acct).Replace('_','__')
         $opt.Tag=$acct
         $opt.IsCheckable=$true
         $opt.StaysOpenOnClick=$true
@@ -632,8 +631,9 @@ function Draw-Mini {
         }else{
             Mini-Text $badge $names[$entry.service] 47
         }
-        if($entry.alias -ne $names[$entry.service]){Mini-Text $badge $entry.alias 47}
-        elseif($data.Plan){Mini-Text $badge $data.Plan 47}
+        # 별칭을 비워 두면 아이콘만 보인다
+        if($entry.alias -and $entry.alias -ne $names[$entry.service]){Mini-Text $badge $entry.alias 47}
+        elseif($entry.alias -and $data.Plan){Mini-Text $badge $data.Plan 47}
         foreach($child in $badge.Children){
             if($child -is [Windows.Controls.TextBlock]){$child.TextAlignment='Center'}
         }
@@ -669,7 +669,7 @@ function Draw-Mini {
     }
     if($S.pick -ne 'off'){
         $winner=Get-Recommendation
-        $label=if($winner){"$($names[$winner.service]) · $($winner.alias)"}else{'추천 가능한 계정 없음'}
+        $label=if($winner){Get-Label $winner}else{'추천 가능한 계정 없음'}
         Mini-Text $stack "맡길 AI  ▶  $label" 211 $S.accent
     }
 }
@@ -691,7 +691,7 @@ function Refresh-Window {
         $label=if($editing){'별칭 변경'}else{'계정 연결'}
         Caption $root "$($names[$k])  $label" 23 $ink $true
         $p=Card
-        $hint=if($same.Count){'다른 계정과 구분할 별칭을 입력하세요.'}else{'별칭은 나중에 바꿀 수 있어요.'}
+        $hint=if($same.Count){'다른 계정과 구분할 별칭을 입력하세요.'}else{'별칭은 비워 둬도 되고, 나중에 바꿀 수 있어요.'}
         Caption $p $hint 14
         $S.box=New-Object Windows.Controls.TextBox
         $S.box.MaxLength=14;$S.box.FontSize=16;$S.box.Padding='8';$S.box.Margin='0,6,0,8'
@@ -726,7 +726,7 @@ function Refresh-Window {
 function Show-Entry($entry,$p){
     $id=$entry.id;$k=$entry.service;$data=$S.data[$id]
     $plan=if($data.Plan){" · $($data.Plan)"}else{''}
-    $display=$entry.alias
+    $display=if($entry.alias){$entry.alias}else{$names[$k]}
     if($display -eq $data.Plan){$plan=''}
     Caption $p "$display$plan"  15 $colors[$k] $true
     if($S.login[$id]){Caption $p '브라우저에서 로그인해 주세요.'}
@@ -760,8 +760,9 @@ function Invoke-Choice($cmd,$value){
         edit {$S.editing=$value;$S.service=$entry.service;$S.mode='add'}
         save {
             $alias=$S.box.Text.Trim()
-            if(!$alias -or @($A|Where-Object {$_.id -ne $S.editing -and $_.alias -eq $alias}).Count){
-                [void][Windows.MessageBox]::Show($w,'겹치지 않는 별칭을 입력하세요.');return
+            # 같은 서비스 안에서만 겹치지 않으면 된다. 빈 별칭도 하나는 둘 수 있다
+            if(@($A|Where-Object {$_.service -eq $S.service -and $_.id -ne $S.editing -and [string]$_.alias -eq $alias}).Count){
+                [void][Windows.MessageBox]::Show($w,"같은 $($names[$S.service]) 계정과 겹치지 않는 별칭을 입력하세요.");return
             }
             if($S.editing){($A|Where-Object id -eq $S.editing).alias=$alias}
             else{
@@ -784,7 +785,7 @@ function Invoke-Choice($cmd,$value){
             if(!$entry -or ($S.links -and $S.links.$value)){return}
             $answer='No'
             if(!$TestUI){
-                $answer=[Windows.MessageBox]::Show($w,"$($entry.alias) 계정을 목록에서 뺄 때 위젯 전용 로그인 파일도 삭제할까요?"+[Environment]::NewLine+'예 = 파일도 삭제 / 아니요 = 파일 유지 / 취소 = 변경 없음','계정 관리','YesNoCancel','Question','Cancel')
+                $answer=[Windows.MessageBox]::Show($w,"$(Get-Label $entry) 계정을 목록에서 뺄 때 위젯 전용 로그인 파일도 삭제할까요?"+[Environment]::NewLine+'예 = 파일도 삭제 / 아니요 = 파일 유지 / 취소 = 변경 없음','계정 관리','YesNoCancel','Question','Cancel')
                 if($answer -eq 'Cancel'){return}
             }
             if($S.jobs[$value]){Remove-Job $S.jobs[$value] -Force;$S.jobs.Remove($value)}
@@ -846,6 +847,9 @@ if ($TestUI){
     if($A.Count -ne 6 -or @($A.id|Select-Object -Unique).Count -ne 6){throw 'IDs'}
     $first=$A[0].id;Invoke-Choice edit $first;$S.box.Text='개인';Invoke-Choice save
     if($A[0].id -ne $first -or $A[0].alias -ne '개인'){throw 'rename'}
+    foreach($blank in $A[0],$A[2]){Invoke-Choice edit $blank.id;$S.box.Text='';Invoke-Choice save}
+    if($A[0].alias -ne '' -or $A[2].alias -ne '' -or (Get-Label $A[0]) -ne $names[$A[0].service]){throw 'blank alias'}
+    Invoke-Choice edit $first;$S.box.Text='개인';Invoke-Choice save
     $tomorrow=[datetimeoffset]::UtcNow.ToOffset([timespan]::FromHours(9))
     $tomorrow=$tomorrow.AddDays(1).AddHours(-$tomorrow.Hour).AddMinutes(7-$tomorrow.Minute)
     foreach($sample in $A){
