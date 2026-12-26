@@ -112,6 +112,13 @@ try {
         Write-Decision 'allow'
         exit 0
     }
+    # Git 이 깔렸는지 보거나 공식 설치 도구로 까는 한 줄은 저장소를 건드리지 않는다.
+    if ($command -notmatch '[;&|\r\n\x60<>^()]' -and $command -match ('(?i)^(?:(?:Get-Command|where\.exe|Test-Path)(?:\s+-(?:Name|LiteralPath|Path))?\s+' +
+        '(?:"[^"]*\bgit(?:\.exe)?"|''[^'']*\bgit(?:\.exe)?''|[\w:\\/.-]*\bgit(?:\.exe)?)(?:\s+-ErrorAction\s+SilentlyContinue)?|' +
+        'winget\s+install\s+-e\s+--id\s+Git\.Git(?:\s+--source\s+winget|\s+--accept-source-agreements|\s+--accept-package-agreements)*)$')) {
+        Write-Decision 'allow'
+        exit 0
+    }
     $tokens = $null
     $parseErrors = $null
     $syntax = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$tokens, [ref]$parseErrors)

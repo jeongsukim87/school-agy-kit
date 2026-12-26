@@ -8,7 +8,7 @@
     {
       "name": "school-basic",
       "description": "학교업무 키트의 개인정보 보호 규칙과 점검·기능·의문 명령을 제공합니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-basic.zip",
@@ -18,7 +18,7 @@
     {
       "name": "school-work-portal",
       "description": "설정 마법사, EVPN, 인증서 점검과 나이스 로그인을 돕습니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-work-portal.zip",
@@ -28,7 +28,7 @@
     {
       "name": "school-neis-bokmu",
       "description": "나이스에서 본인 복무, 출장, 41조 연수 신청을 준비하고 상신합니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-neis-bokmu.zip",
@@ -38,7 +38,7 @@
     {
       "name": "school-neis-attendance",
       "description": "출결 입력·월마감과 출결 캘린더 MCP 별도 등록을 안내합니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-neis-attendance.zip",
@@ -78,7 +78,7 @@
     {
       "name": "school-messenger",
       "description": "쿨메신저·명단쪽지·카카오톡 읽기와 확인 후 보내기 절차를 제공합니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-messenger.zip",
@@ -88,7 +88,7 @@
     {
       "name": "school-widget",
       "description": "나이스·에듀파인 바로가기 위젯과 AI 사용량 위젯 설치·시작 프로그램 등록을 안내합니다.",
-      "version": "0.6.2",
+      "version": "0.6.3",
       "source": {
         "type": "archive",
         "url": "https://github.com/jeongsukim87/school-agy-kit/releases/download/v0.2.0/school-widget.zip",
@@ -98,7 +98,7 @@
     {
       "name": "school-codex",
       "description": "안티그래비티가 중심이 되어 코덱스(GPT)에 안전한 작업을 나눠 맡기는 기능을 제공합니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-codex.zip",

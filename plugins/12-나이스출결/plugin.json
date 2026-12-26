@@ -1,5 +1,5 @@
 {
   "name": "school-neis-attendance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "출결 입력·월마감과 출결 캘린더 MCP 별도 등록을 안내합니다."
 }

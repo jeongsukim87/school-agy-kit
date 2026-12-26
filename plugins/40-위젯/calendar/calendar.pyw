@@ -25,6 +25,8 @@ STARTUP_LNK = Path(os.environ.get("APPDATA", "")) / r"Microsoft\Windows\Start Me
 MUTEX = "school-kit-calendar-v1"
 REFRESH_MIN = 2
 GCAL = "https://calendar.google.com/calendar/r"
+# 학생 이름이 적히는 출결 캘린더 9개 — 교실 화면에 보이지 않게 읽지 않는다
+ATTENDANCE = {a + b for a in ("질병", "미인정", "출석인정") for b in ("결석", "지각", "조퇴")}
 
 # 색 — 사용량 위젯 · 바로가기 위젯과 같은 검은 바탕
 BG, HOVER, INK, GRAY, DIM, LINE = "#18181b", "#27272a", "#f4f4f5", "#a1a1aa", "#52525b", "#3f3f46"
@@ -107,7 +109,8 @@ def fetch(y, m):
     cals, tok = [], None
     while True:
         r = svc.calendarList().list(pageToken=tok).execute()
-        cals += [c for c in r.get("items", []) if c.get("selected") and not c.get("hidden")]
+        cals += [c for c in r.get("items", []) if c.get("selected") and not c.get("hidden")
+                 and c.get("summary") not in ATTENDANCE]
         tok = r.get("nextPageToken")
         if not tok:
             break

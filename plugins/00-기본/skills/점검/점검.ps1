@@ -223,7 +223,7 @@ Write-Check '리모트' {
         return "$unknownStatus | 리모트 등록 상태를 확인하지 못했습니다."
     }
     if ($result.Lines -match '^\s*Daemon status:\s*not registered\s*$') {
-        return "$unknownStatus | 등록 표시가 없습니다. 웹 기기 목록도 확인하세요."
+        return '➖ 미설정(선택) | 리모트를 아직 켜지 않았거나 앱에서 직접 켠 상태입니다. 쓰실 분만 3-7장을 보세요.'
     }
     if ($result.Lines -match '^\s*Daemon status:\s*\S') {
         return '✅ 됨 | 리모트 상태를 확인했습니다.'

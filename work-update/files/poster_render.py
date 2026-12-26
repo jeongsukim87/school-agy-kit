@@ -16,7 +16,7 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     html = Path(sys.argv[1]).resolve()
-    out_dir = Path(json.loads(CONFIG_FILE.read_text(encoding="utf-8"))["output_dir"])
+    out_dir = Path(json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
     name = sys.argv[2]                       # with_suffix 는 «10.23종료» 의 점 뒤를 잘라 낸다 → 끝에 붙인다
     png, pdf = out_dir / (name + ".png"), out_dir / (name + ".pdf")

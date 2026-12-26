@@ -39,6 +39,8 @@ import teacher_config  # noqa: E402  다른 위젯과 같은 설정 폴더
 BASE = teacher_config.CONFIG_DIR
 CONF = BASE / "calendar_widget.json"
 STATE = BASE / "calendar_state.json"
+# 학생 이름이 적히는 출결 캘린더 9개 — 교실 화면에 보이지 않게 읽지 않는다
+ATTENDANCE = {a + b for a in ("질병", "미인정", "출석인정") for b in ("결석", "지각", "조퇴")}
 CACHE = BASE / "calendar_cache.json"
 LOG = BASE / "calendar_widget.log"
 NO_WINDOW = 0x08000000
@@ -90,6 +92,7 @@ def write_json(p, obj):
 
 def token_file():
     cands = [read_json(CONF, {}).get("token_file"), teacher_config.TOKEN_FILE,
+             Path.home() / "agy-mcp" / "google-mcp" / "token.json",
              Path.home() / "claude-mcp" / "google-mcp" / "token.json"]
     for c in cands:
         if c and Path(c).exists():
@@ -128,7 +131,8 @@ def fetch(y, m):
     cals, tok = [], None
     while True:
         r = svc.calendarList().list(pageToken=tok).execute()
-        cals += [c for c in r.get("items", []) if c.get("selected") and not c.get("hidden")]
+        cals += [c for c in r.get("items", []) if c.get("selected") and not c.get("hidden")
+                 and c.get("summary") not in ATTENDANCE]
         tok = r.get("nextPageToken")
         if not tok:
             break

@@ -48,7 +48,7 @@ $answer = Get-Content -LiteralPath $outFile -Encoding UTF8 -Raw
 if ([string]::IsNullOrWhiteSpace($answer)) { throw '빈 결과입니다.' }
 ```
 
-- 작업 폴더가 깃 저장소가 아니면 `--skip-git-repo-check`를 붙인다.
+- 작업 폴더가 깃 저장소가 아니면(빈 연습 폴더 포함) `--skip-git-repo-check`를 꼭 붙인다. 없으면 결과 파일 없이 끝난다.
 - 웹 검색이 필요하면 `codex --search exec ...`처럼 `--search`를 `exec` 앞에 둔다.
 - **파일 수정이 꼭 필요할 때만** 선생님께 먼저 확인한 뒤 `-s workspace-write`를 쓴다. 지시문에 «지정한 파일만 수정할 것, 커밋·푸시 금지»를 반드시 적는다.
 - **금지 옵션**: `--dangerously-bypass-approvals-and-sandbox`를 비롯한 모든 `dangerously` 플래그는 절대 쓰지 않는다.

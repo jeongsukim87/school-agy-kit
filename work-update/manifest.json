@@ -68,6 +68,13 @@
       ]
     },
     {
+      "path": "mcp_server.py",
+      "sha256": "6598276e1488c259b1f4b004c0ff3e4c9b01a3284939a4ad8b213f8a2aed37ee",
+      "replaces": [
+        "33387edc544e36eb830c757f71e8d1ab6a84df32edade26573f18f8d2af67a00"
+      ]
+    },
+    {
       "path": "neis_cert.py",
       "sha256": "ab45c264f19333b20c579e6f5c2bebeb9790f185e00f103d3b7cefd0b5b631eb",
       "replaces": [
@@ -76,9 +83,17 @@
     },
     {
       "path": "poster_render.py",
-      "sha256": "479409c6825abc611a116786ec481af7741d587b92b2716bd1673baa517105dc",
+      "sha256": "aa566f34517688e3db75143f1586f508b3b51d327fa4b9457900e8e9f68d6f31",
       "replaces": [
-        "029f0a3a7432666453b4b0d67dc89b7962cfda819d456eddede6653b726415c3"
+        "029f0a3a7432666453b4b0d67dc89b7962cfda819d456eddede6653b726415c3",
+        "479409c6825abc611a116786ec481af7741d587b92b2716bd1673baa517105dc"
+      ]
+    },
+    {
+      "path": "setup_wizard.py",
+      "sha256": "e42651588d8980bd103e6a998e047fe6810f26e2417de8ab3977feaa84e49359",
+      "replaces": [
+        "2114857f3bfb0ce177eeea9457ff8040ab88af272f26f2f90198c56eb5f136fe"
       ]
     },
     {
@@ -90,8 +105,10 @@
     },
     {
       "path": "widget/달력위젯.pyw",
-      "sha256": "5d6ad445d0e2512dadb92229e1e5d746b9fd3ab5d1bdfbd3cee992c51947ebbe",
-      "replaces": []
+      "sha256": "a03d63631ce4d326c09f33e697b20bb2143e8d1d33ef3f2a44a9273a3db19ae8",
+      "replaces": [
+        "5d6ad445d0e2512dadb92229e1e5d746b9fd3ab5d1bdfbd3cee992c51947ebbe"
+      ]
     },
     {
       "path": "widget/바로가기_설정.py",
@@ -165,6 +182,13 @@
       "sha256": "d7857642ffd18206546cb9a07a898ed052468fe8d05f5f6972823903f82d27dc",
       "replaces": [
         "6719833c63b5ff18938b50d52dc9eea526cee0cf0f19b145639f1737a22b2e6b"
+      ]
+    },
+    {
+      "path": "edufine_결재선만들기.py",
+      "sha256": "4ee7b646bc09c9d06d9e6583c470a33f15604895d0d01821eedab596ee4756ac",
+      "replaces": [
+        "4b03138e68dcaf4c76bf977ccdec3e63ede3dbe7053bbfb620f7370cb6a373b6"
       ]
     }
   ]

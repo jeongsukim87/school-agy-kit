@@ -57,9 +57,9 @@ description: 나이스·에듀파인 바로가기 위젯(widget/)과 AI 사용�
 ## 4. 구글 캘린더(달력) 위젯
 
 1. **구글 캘린더(달력) 위젯 (2-3 구글 MCP 연결 뒤 · 선택)**:
-   - 작업 폴더에 `.venv\Scripts\pythonw.exe`와 `widget\달력위젯.pyw`가 있는지 확인한다.
+   - 설치와 실행은 «캘린더위젯» 스킬(`calendar\install.ps1`)을 따른다. 아래 `달력위젯.pyw`는 이미 그것을 쓰고 있는 경우에만 유지한다.
    - `%USERPROFILE%\agy-mcp\google-mcp\token.json` 존재 여부만 확인한다(파일 내용 읽기·출력 금지). 파일이 있으면 `%LOCALAPPDATA%\neis-automation\calendar_widget.json`의 `token_file` 경로를 해당 파일로 연결한다(이미 유효한 설정이 있으면 유지).
-   - 이미 실행 중이 아니면 `.venv\Scripts\pythonw.exe`로 `widget\달력위젯.pyw`를 한 번 실행하고, 2분마다 자동 갱신된다고 안내한다.
+   - 두 달력을 함께 켜지 않는다. 실행한 뒤 2분마다 자동 갱신된다고 안내한다.
 
 ## 5. 설치 확인
 
