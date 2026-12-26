@@ -621,6 +621,10 @@ function Add-Bands($detail,$rows,$old,$tipRow){
             $dt=([DateTimeOffset]$line.Reset).ToOffset($now.Offset)
             $reset=Format-MiniReset $dt $now
             $tipRow.ToolTip+=[Environment]::NewLine+"$($line.Name) 초기화  "+$dt.ToString('yyyy-MM-dd HH:mm')
+        }elseif($pct -eq 0){
+            # 한 번 써야 초기화 시각이 정해진다
+            $reset='미사용'
+            $tipRow.ToolTip+=[Environment]::NewLine+"$($line.Name) 초기화  쓰기 시작하면 정해집니다"
         }
         Mini-Text $band $reset 38 $S.hint
     }
@@ -754,7 +758,7 @@ function Show-Entry($entry,$p){
         foreach($line in @($data.Rows)+@($data.Extra|Where-Object {$_})){
             $title=if(@($data.Extra) -contains $line){"Opus · Sonnet  $($line.Name)"}else{$line.Name}
             $pct=[math]::Max(0,[math]::Min(100,[double]$line.Pct))
-            $rt=''
+            $rt=if($pct -eq 0){'미사용'}else{''}
             if($line.Reset){
                 $kst=[timespan]::FromHours(9);$dt=([datetimeoffset]$line.Reset).ToOffset($kst);$now=[datetimeoffset]::UtcNow.ToOffset($kst)
                 $rt=if($dt -le $now){'초기화됨'}else{$dt.ToString('MM\/dd HH:mm')}
@@ -904,6 +908,7 @@ if ($TestUI){
     Draw-Mini;$mini.UpdateLayout()
     $more=$stack.Children[5]
     if($stack.Children.Count -ne 7 -or $more.Children[0].Children[0].Text -ne 'Opus' -or $more.Children[1].Children.Count -ne 2 -or $more.Children[1].Children[0].Children[2].Text -ne '12%'){throw 'opus band'}
+    if($more.Children[1].Children[0].Children[3].Text -ne '00:07' -or $more.Children[1].Children[1].Children[3].Text -ne '미사용' -or !$more.ToolTip.Contains($tomorrow.ToString('yyyy-MM-dd HH:mm'))){throw 'opus reset'}
     $shot=New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$mini.ActualWidth),([int]$mini.ActualHeight),96,96,([Windows.Media.PixelFormats]::Pbgra32)
     $shot.Render($mini)
     $png=New-Object Windows.Media.Imaging.PngBitmapEncoder
