@@ -11,12 +11,15 @@ try {
     $info = & $exe usage --json 2>$null | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $info.status -eq 'error') {return 'failed'}
     if ((Read-Account) -ne $account) {return 'changed'}
-    $rows=@(foreach ($b in $info.command.data.groups.buckets) {
-        if ($b.id -notin 'gemini-5h','gemini-weekly' -or $null -eq $b.remaining_fraction) {continue}
+    # Gemini 와 Claude(Opus·Sonnet) 는 한도를 따로 센다. 3p 묶음은 Extra 로 나눠 둔다
+    $rows=@();$extra=@()
+    foreach ($b in $info.command.data.groups.buckets) {
+        if ($b.id -notin 'gemini-5h','gemini-weekly','3p-5h','3p-weekly' -or $null -eq $b.remaining_fraction) {continue}
         $reset=$null
         if ($b.reset_time) {$reset=([DateTimeOffset]$b.reset_time).ToString("o")}
-        [pscustomobject]@{Name=$(if($b.id -eq 'gemini-5h'){'5시간'}else{'7일'});Pct=[math]::Round(100*(1-[double]$b.remaining_fraction),1);Reset=$reset}
-    })
+        $line=[pscustomobject]@{Name=$(if($b.id -like '*-5h'){'5시간'}else{'7일'});Pct=[math]::Round(100*(1-[double]$b.remaining_fraction),1);Reset=$reset}
+        if ($b.id -like '3p-*') {$extra+=$line} else {$rows+=$line}
+    }
     if (!$rows.Count) {return 'empty'}
-    [pscustomobject]@{Email=$account; Rows=@($rows|Sort-Object Name)}
+    [pscustomobject]@{Email=$account; Rows=@($rows|Sort-Object Name); Extra=@($extra|Sort-Object Name)}
 } catch {return 'failed'}

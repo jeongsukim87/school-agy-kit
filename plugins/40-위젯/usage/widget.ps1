@@ -602,6 +602,29 @@ function Format-MiniReset([datetimeoffset]$dt,[datetimeoffset]$now){
     if($dt.Date -le $now.Date.AddDays(1)){return $dt.ToString('HH\:mm')}
     return $dt.ToString('MM\/dd')
 }
+function Add-Bands($detail,$rows,$old,$tipRow){
+    foreach($line in $rows){
+        $band=New-Object Windows.Controls.StackPanel
+        $band.Orientation='Horizontal';$band.Height=19;Put $detail $band
+        $pct=[Math]::Min(100.0,[Math]::Max(0.0,[double]$line.Pct))
+        $fg=if($old){$S.dim}else{$S.ink}
+        Mini-Text $band $line.Name 34 $fg
+        $track=New-Object Windows.Controls.Border
+        $track.Width=53;$track.Height=7;$track.Background=$S.track;$track.Margin='0,0,5,0'
+        $bar=New-Object Windows.Controls.Border
+        $bar.Width=53*$pct/100;$bar.HorizontalAlignment='Left'
+        $bar.Background=if($old){$S.dim}elseif($pct -ge 90){$S.bad}elseif($pct -ge 70){$S.warning}else{$S.good}
+        $track.Child=$bar;Put $band $track
+        Mini-Text $band ('{0:N0}%' -f $pct) 35 $fg
+        $reset=''
+        if($line.Reset){
+            $dt=([DateTimeOffset]$line.Reset).ToOffset($now.Offset)
+            $reset=Format-MiniReset $dt $now
+            $tipRow.ToolTip+=[Environment]::NewLine+"$($line.Name) 초기화  "+$dt.ToString('yyyy-MM-dd HH:mm')
+        }
+        Mini-Text $band $reset 38 $S.hint
+    }
+}
 function Draw-Mini {
     $stack.Children.Clear()
     $now=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9))
@@ -644,28 +667,22 @@ function Draw-Mini {
             Mini-Text $detail $reason 159 $S.hint
             continue
         }
-        foreach($line in $data.Rows){
-            $band=New-Object Windows.Controls.StackPanel
-            $band.Orientation='Horizontal';$band.Height=19;Put $detail $band
-            $pct=[Math]::Min(100.0,[Math]::Max(0.0,[double]$line.Pct))
-            $fg=if($data.Fail){$S.dim}else{$S.ink}
-            Mini-Text $band $line.Name 34 $fg
-            $track=New-Object Windows.Controls.Border
-            $track.Width=53;$track.Height=7;$track.Background=$S.track;$track.Margin='0,0,5,0'
-            $bar=New-Object Windows.Controls.Border
-            $bar.Width=53*$pct/100;$bar.HorizontalAlignment='Left'
-            $bar.Background=if($data.Fail){$S.dim}elseif($pct -ge 90){$S.bad}elseif($pct -ge 70){$S.warning}else{$S.good}
-            $track.Child=$bar;Put $band $track
-            Mini-Text $band ('{0:N0}%' -f $pct) 35 $fg
-            $reset=''
-            if($line.Reset){
-                $dt=([DateTimeOffset]$line.Reset).ToOffset($now.Offset)
-                $reset=Format-MiniReset $dt $now
-                $row.ToolTip+=[Environment]::NewLine+"$($line.Name) 초기화  "+$dt.ToString('yyyy-MM-dd HH:mm')
-            }
-            Mini-Text $band $reset 38 $S.hint
-        }
+        Add-Bands $detail $data.Rows $data.Fail $row
         if($data.Fail){Mini-Text $detail "이전 기록  $($data.Checked)" 162 $S.warning}
+        # 안티그래비티의 Claude 한도는 Gemini 와 따로 세므로 바로 아래 칸에 둔다
+        if($data.Extra){
+            $more=New-Object Windows.Controls.StackPanel
+            $more.Orientation='Horizontal';$more.Margin='0,0,0,3'
+            $more.ToolTip="$(Get-Label $entry)의 Claude 모델(Opus · Sonnet) 한도  $($data.Checked)"
+            Put $stack $more
+            $side=New-Object Windows.Controls.StackPanel
+            $side.Width=47;$side.Margin='0,0,2,0';$side.VerticalAlignment='Center';Put $more $side
+            Mini-Text $side 'Opus' 47
+            $side.Children[0].TextAlignment='Center'
+            $lines=New-Object Windows.Controls.StackPanel
+            $lines.VerticalAlignment='Center';Put $more $lines
+            Add-Bands $lines $data.Extra $data.Fail $more
+        }
     }
     if($S.pick -ne 'off'){
         $winner=Get-Recommendation
@@ -734,14 +751,15 @@ function Show-Entry($entry,$p){
     elseif($data.Rows){
         if($data.Fail){Caption $p "$($data.Fail) · 이전 기록" 12 '#9F440A'}
         Caption $p ("{0} 조회" -f $data.Checked) 11 $muted
-        foreach($line in $data.Rows){
+        foreach($line in @($data.Rows)+@($data.Extra|Where-Object {$_})){
+            $title=if(@($data.Extra) -contains $line){"Opus · Sonnet  $($line.Name)"}else{$line.Name}
             $pct=[math]::Max(0,[math]::Min(100,[double]$line.Pct))
             $rt=''
             if($line.Reset){
                 $kst=[timespan]::FromHours(9);$dt=([datetimeoffset]$line.Reset).ToOffset($kst);$now=[datetimeoffset]::UtcNow.ToOffset($kst)
                 $rt=if($dt -le $now){'초기화됨'}else{$dt.ToString('MM\/dd HH:mm')}
             }
-            Caption $p ("{0}     {1:N0}% 사용       {2}" -f $line.Name,$pct,$rt) 12
+            Caption $p ("{0}     {1:N0}% 사용       {2}" -f $title,$pct,$rt) 12
             $bar=New-Object Windows.Controls.ProgressBar;$bar.Height=6;$bar.Value=$pct;$bar.Foreground=$colors[$k];$bar.Margin='0,0,0,6';Put $p $bar
         }
     }else{Caption $p $(if($data.Fail){$data.Fail}else{'조회 중…'}) 12 $muted}
@@ -822,7 +840,7 @@ function Check-Accounts {
             if($data.Rows){
                 $data|Add-Member Checked (Get-Date -Format 'MM/dd HH:mm')
             } elseif($S.data[$id].Rows){
-                $data=@{Fail=$data.Fail;Rows=$S.data[$id].Rows;Plan=$S.data[$id].Plan;Checked=$S.data[$id].Checked}
+                $data=@{Fail=$data.Fail;Rows=$S.data[$id].Rows;Extra=$S.data[$id].Extra;Plan=$S.data[$id].Plan;Checked=$S.data[$id].Checked}
             }
             $S.data[$id]=$data
             $S.next[$id]=(Get-Date).AddSeconds((Get-Delay $entry $data.Fail))
@@ -880,6 +898,23 @@ if ($TestUI){
     $output=[IO.File]::Create((Join-Path $env:TEMP 'school-ai-mini-icons.png'))
     try{$png.Save($output)}finally{$output.Dispose()}
     if(!$mini.IsVisible -or $w.IsVisible -or $stack.Children.Count -ne 6){throw 'compact'}
+    # 안티그래비티 Claude 한도: 바로 아래 칸 하나, 저장·복원, 추천은 Gemini 만 본다
+    $ag=$A[4].id
+    $S.data[$ag].Extra=@(@{Name='5시간';Pct=12;Reset=$tomorrow},@{Name='7일';Pct=0;Reset=$null})
+    Draw-Mini;$mini.UpdateLayout()
+    $more=$stack.Children[5]
+    if($stack.Children.Count -ne 7 -or $more.Children[0].Children[0].Text -ne 'Opus' -or $more.Children[1].Children.Count -ne 2 -or $more.Children[1].Children[0].Children[2].Text -ne '12%'){throw 'opus band'}
+    $shot=New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$mini.ActualWidth),([int]$mini.ActualHeight),96,96,([Windows.Media.PixelFormats]::Pbgra32)
+    $shot.Render($mini)
+    $png=New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($shot))
+    $output=[IO.File]::Create((Join-Path $env:TEMP 'school-ai-mini-opus.png'))
+    try{$png.Save($output)}finally{$output.Dispose()}
+    Save-State
+    $keep=$S.data;$S.data=@{};Read-State
+    if(@($S.data[$ag].Extra).Count -ne 2 -or $S.data[$ag].Extra[0].Pct -ne 12 -or $S.data[$A[0].id].Extra){throw 'opus saved'}
+    $S.data=$keep;$S.data[$ag].Remove('Extra')
+    Draw-Mini;$mini.UpdateLayout()
     function Test-Click($item){$item.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))}
     if(!$grip.IsVisible){throw 'grip'}
     $S.dragOrigin=New-Object Windows.Point 200,200

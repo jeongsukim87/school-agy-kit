@@ -22,11 +22,11 @@ function Read-State {
         $item=$saved.$key
         if(!$item.Rows){continue}
         try{
-            foreach($line in $item.Rows){
+            foreach($line in @($item.Rows)+@($item.Extra|Where-Object {$_})){
                 if($line.Reset){[void]([datetimeoffset]$line.Reset)}
                 if($null -eq $line.Pct -or ([double]$line.Pct -lt 0 -or [double]$line.Pct -gt 100)){throw 'pct'}
             }
-            $S.data[$key]=@{Rows=$item.Rows;Checked=$item.Checked;Plan=$item.Plan;Fail='저장된 기록'}
+            $S.data[$key]=@{Rows=$item.Rows;Extra=$item.Extra;Checked=$item.Checked;Plan=$item.Plan;Fail='저장된 기록'}
         }catch{}
     }
 }
@@ -55,7 +55,7 @@ function Save-State {
     foreach($rec in $A){
         $key=$rec.id;$item=$S.data[$key]
         if(!$item.Rows){continue}
-        $snapshot[$key]=@{Rows=$item.Rows;Checked=$item.Checked;Plan=$item.Plan}
+        $snapshot[$key]=@{Rows=$item.Rows;Extra=$item.Extra;Checked=$item.Checked;Plan=$item.Plan}
         if(!$S.links -or $rec.hidden -or $item.Fail){continue}
         $tag=$S.links.$key.key
         if($tag -match '^(claude|personal|business|ag_[a-z0-9_-]+)\z'){

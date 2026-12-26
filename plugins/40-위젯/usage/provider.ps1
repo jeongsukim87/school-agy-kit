@@ -170,7 +170,7 @@ function Get-CodexUsage($login) {
 }
 
 # ── 안티그래비티 ──────────────────────────────────────────
-# 앱의 모델 할당량 화면과 같은 요약에서 Gemini의 5시간과 주간 한도를 따로 읽는다.
+# 앱의 모델 할당량 화면과 같은 요약에서 Gemini(Rows)와 Claude(Extra)의 5시간·주간 한도를 따로 읽는다.
 
 function Read-Provider {
     if (!$id -or !$service) {throw 'missing'}
@@ -235,7 +235,7 @@ function Read-Provider {
             Set-Location $homeDir
             if ($login) {& $exe login | Out-Host;return}
             $r=& (Join-Path $PSScriptRoot 'ag-query.ps1') -Executable $exe
-            if ($r.Rows) {return @{Rows=$r.Rows}}
+            if ($r.Rows) {return @{Rows=$r.Rows;Extra=$r.Extra}}
             if ($r -eq 'changed') {return @{Fail='계정 전환 중 · 조회 실패'}}
             if ($r -eq 'empty') {return @{Fail='사용량 한도 응답 없음'}}
             if ($r -eq 'login') {return @{Fail='로그인 필요'}}
