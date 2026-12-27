@@ -534,6 +534,11 @@ function Ensure-VisibleAccount {
 function Sync-AccountMenu {
     $shown=@($A|Where-Object {!$_.hidden}).Count
     foreach($opt in $accountMenu.Items){
+        if($opt.Uid -eq 'opus'){
+            $opt.IsChecked=!$opt.Tag.extraOff
+            $opt.IsEnabled=!$opt.Tag.hidden
+            continue
+        }
         $opt.IsChecked=!$opt.Tag.hidden
         $opt.IsEnabled=$opt.Tag.hidden -eq $true -or $shown -gt 1
     }
@@ -564,6 +569,18 @@ function Build-AccountMenu {
             Draw-Mini
         })
         [void]$accountMenu.Items.Add($opt)
+        # 안티그래비티의 Opus 칸은 계정과 따로 끄고 켠다
+        if(!$S.data[$acct.id].Extra -and !$acct.extraOff){continue}
+        $sub=New-Object Windows.Controls.MenuItem
+        $sub.Header='   └ Opus';$sub.Uid='opus';$sub.Tag=$acct
+        $sub.IsCheckable=$true;$sub.StaysOpenOnClick=$true
+        $sub.Add_Click({param($sender,$event)
+            $sender.Tag|Add-Member -NotePropertyName extraOff -NotePropertyValue (!$sender.Tag.extraOff) -Force
+            Save-List
+            Sync-AccountMenu
+            Draw-Mini
+        })
+        [void]$accountMenu.Items.Add($sub)
     }
     Sync-AccountMenu
 }
@@ -674,7 +691,7 @@ function Draw-Mini {
         Add-Bands $detail $data.Rows $data.Fail $row
         if($data.Fail){Mini-Text $detail "이전 기록  $($data.Checked)" 162 $S.warning}
         # 안티그래비티의 Claude 한도는 Gemini 와 따로 세므로 바로 아래 칸에 둔다
-        if($data.Extra){
+        if($data.Extra -and !$entry.extraOff){
             $more=New-Object Windows.Controls.StackPanel
             $more.Orientation='Horizontal';$more.Margin='0,0,0,3'
             $more.ToolTip="$(Get-Label $entry)의 Claude 모델(Opus · Sonnet) 한도  $($data.Checked)"
@@ -902,6 +919,7 @@ if ($TestUI){
     $output=[IO.File]::Create((Join-Path $env:TEMP 'school-ai-mini-icons.png'))
     try{$png.Save($output)}finally{$output.Dispose()}
     if(!$mini.IsVisible -or $w.IsVisible -or $stack.Children.Count -ne 6){throw 'compact'}
+    function Test-Click($item){$item.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))}
     # 안티그래비티 Claude 한도: 바로 아래 칸 하나, 저장·복원, 추천은 Gemini 만 본다
     $ag=$A[4].id
     $S.data[$ag].Extra=@(@{Name='5시간';Pct=12;Reset=$tomorrow},@{Name='7일';Pct=0;Reset=$null})
@@ -918,9 +936,24 @@ if ($TestUI){
     Save-State
     $keep=$S.data;$S.data=@{};Read-State
     if(@($S.data[$ag].Extra).Count -ne 2 -or $S.data[$ag].Extra[0].Pct -ne 12 -or $S.data[$A[0].id].Extra){throw 'opus saved'}
-    $S.data=$keep;$S.data[$ag].Remove('Extra')
+    $S.data=$keep
+    Build-AccountMenu
+    $opus=$accountMenu.Items[5]
+    if($accountMenu.Items.Count -ne 7 -or $opus.Uid -ne 'opus' -or !$opus.IsChecked){throw 'opus menu'}
+    Test-Click $opus
+    if($stack.Children.Count -ne 6 -or $opus.IsChecked -or $A[4].hidden){throw 'opus off'}
+    $A.Clear();Read-List;Build-AccountMenu;Draw-Mini
+    $opus=$accountMenu.Items[5]
+    if($stack.Children.Count -ne 6 -or $opus.IsChecked){throw 'opus off saved'}
+    Test-Click $opus
+    if($stack.Children.Count -ne 7 -or !$opus.IsChecked){throw 'opus on'}
+    Test-Click $accountMenu.Items[4]
+    if($stack.Children.Count -ne 5 -or $opus.IsEnabled){throw 'opus follows account'}
+    Test-Click $accountMenu.Items[4]
+    if($S.data[$ag].Fail){$S.data[$ag].Remove('Fail')}
+    $S.next.Remove($ag)
+    $S.data[$ag].Remove('Extra')
     Draw-Mini;$mini.UpdateLayout()
-    function Test-Click($item){$item.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.MenuItem]::ClickEvent)))}
     if(!$grip.IsVisible){throw 'grip'}
     $S.dragOrigin=New-Object Windows.Point 200,200
     $S.dragScale=[Windows.PresentationSource]::FromVisual($mini).CompositionTarget.TransformFromDevice
