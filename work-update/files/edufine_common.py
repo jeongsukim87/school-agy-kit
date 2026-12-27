@@ -621,6 +621,12 @@ def click_btn(page, name, timeout=10000):
     raise RuntimeError("버튼 '%s' 을(를) 누르지 못했습니다: %s" % (name, str(last)[:200]))
 
 
+MENU_PATH = {
+    "품의목록": "학교회계 → 사업관리 → 사업담당 → 품의/정산 → 품의목록",
+    "검사검수요청목록": "학교회계 → 계약관리 → 계약이행관리 → 검사검수요청목록",
+}
+
+
 def open_klef_menu(page, menu, ready_selector=None):
     """K-에듀파인으로 가서 왼쪽 즐겨찾기/메뉴의 글자 그대로인 항목을 누른다."""
     log("📂 K-에듀파인 → %s" % menu)
@@ -643,8 +649,10 @@ def open_klef_menu(page, menu, ready_selector=None):
             return True
         except Exception as e:
             last = e
-    raise SystemExit("'%s' 메뉴를 열지 못했습니다. 왼쪽 즐겨찾기에 '%s' 가 있는지 화면을 봐 주세요.\n  (%s)"
-                     % (menu, menu, str(last)[:150]))
+    raise SystemExit("'%s' 메뉴를 열지 못했습니다. 에듀파인 왼쪽 [즐겨찾기]에 '%s' 가 있어야 합니다.\n"
+                     "  없으면: 평소 크롬으로 에듀파인에서 %s 화면을 열고, 그 화면 오른쪽 위 [★즐겨찾기]를 눌러 저장하세요.\n"
+                     "  ([즐겨찾기설정]에서 폴더만 만들면 빈 폴더라서 안 됩니다)\n  (%s)"
+                     % (menu, menu, MENU_PATH.get(menu, menu), str(last)[:150]))
 
 
 def shot(page, name):

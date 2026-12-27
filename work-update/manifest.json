@@ -17,9 +17,10 @@
     },
     {
       "path": "edufine_common.py",
-      "sha256": "e858deaca47964fa1e9589abf4cea0eb3b67bc2943f7505c5b38add6cd6b9e90",
+      "sha256": "974947aab9ff137ee0158e15a631a8867ea6ad7338f4ffdd058b1db01e0c2cd6",
       "replaces": [
-        "1bf53f7afa7e8026504d04a0b38a5a14716df661acd80d749db407420a46e8f3"
+        "1bf53f7afa7e8026504d04a0b38a5a14716df661acd80d749db407420a46e8f3",
+        "e858deaca47964fa1e9589abf4cea0eb3b67bc2943f7505c5b38add6cd6b9e90"
       ]
     },
     {

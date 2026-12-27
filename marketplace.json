@@ -48,7 +48,7 @@
     {
       "name": "school-edufine",
       "description": "에듀파인 지출품의 작성과 결재요청, 물품검수 조회와 등록을 돕습니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-edufine.zip",
@@ -88,7 +88,7 @@
     {
       "name": "school-widget",
       "description": "나이스·에듀파인 바로가기 위젯과 AI 사용량 위젯 설치·시작 프로그램 등록을 안내합니다.",
-      "version": "0.6.6",
+      "version": "0.6.7",
       "source": {
         "type": "archive",
         "url": "https://github.com/jeongsukim87/school-agy-kit/releases/download/v0.2.0/school-widget.zip",

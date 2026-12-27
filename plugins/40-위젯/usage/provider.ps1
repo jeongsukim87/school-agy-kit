@@ -203,7 +203,20 @@ function Read-Provider {
             if (!$exe) {$exe=Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\*\claude-code\*\*\claude.exe" -ErrorAction SilentlyContinue|Sort-Object LastWriteTime -Descending|Select-Object -First 1 -ExpandProperty FullName}
             if (!$exe -and (Test-Path -LiteralPath "$env:USERPROFILE\.local\bin\claude.exe" -PathType Leaf)) {$exe="$env:USERPROFILE\.local\bin\claude.exe"}
             if (!$exe) {return @{Fail='Claude Code 설치 필요'}}
-            if ($login) {& $exe auth login | Out-Host;return}
+            if ($login) {
+                Write-Host '브라우저에서 Claude에 로그인해 주세요.'
+                & $exe auth login | ForEach-Object {
+                    # 브라우저가 안 열리는 컴퓨터가 있어, 화면에 나온 로그인 주소를 복사해 둔다
+                    if ($_ -match '(https://claude\.(ai|com)/\S+)') {
+                        $address=$Matches[1]
+                        try {Set-Clipboard -Value $address} catch {Write-Host $address}
+                        Write-Host ''
+                        Write-Host '창이 안 열리면: 크롬 주소창을 누르고 Ctrl+V, Enter (로그인 주소를 복사해 두었습니다)'
+                        Write-Host '브라우저에 코드가 나오면: 복사해서 이 창에 붙여 넣고 Enter'
+                    } elseif ($_ -notmatch 'Opening browser|browser didn') {Write-Host $_}
+                }
+                return
+            }
             $CredFile=Join-Path $homeDir '.credentials.json'
             return Get-ClaudeUsage
         }
