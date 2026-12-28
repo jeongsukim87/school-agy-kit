@@ -13,7 +13,6 @@
   [품의]: 시트 «품의»·«품목» 탭과 같은 칸 (틀·용도·목적·예산·과제카드·공개·결재선·배송비·붙임·품목·개요) → 품의.json → edufine_punui.py.
           범위: 화면 채우기만 / 저장까지 / 결재올림 전까지 — [결재올림]은 누르지 않는다 (설정 punui_stop_before_submit).
   [캘린더]: 기본 브라우저로 구글 캘린더를 연다 (설정 calendar_url 이 있으면 그 주소). 일정 넣기는 클로드에게 말로 — google MCP 의 add_event.
-  [드라이브↻]: 구글 드라이브를 껐다 켠다 — 학교망에서 실시간 알림이 막혀 다른 컴퓨터의 변경이 늦게 올 때, 누르면 바로 받아 온다.
   상신·저장이 되면 시트연동.py 가 구글 시트(복무·출장·품의대장 탭)에 한 줄 적는다 (설정 sheet_id · sheet_token).
   위젯이 뜰 때 두 크롬을 «최소화된 채로» 미리 로그인해 두고 5분마다 세션을 살려 두므로, 클릭은 보통 1~2초.
   오른쪽 클릭: 인증서 설정 · 미리 열어두기 켜고 끄기 · 크롬 창 닫기 · 위젯 끄기.  끌어서 옮길 수 있다.
@@ -74,13 +73,10 @@ BTNS = [("업무포털", "edufine", "portal", "#0e7490"),       # 에듀파인�
         ("검수", "inspect", "check", "#d63a30"), ("복무", "bokmu", "form", "#c2417a"),
         ("출장", "trip", "form", "#0f7c8c"), ("품의", "punui", "form", "#8a6d00"),
         ("포스터", "poster", "form", "#d97706"),
-        ("캘린더", "gcal", "open", "#1a73e8"), ("드라이브↻", "gdrive", "restart", "#5f6b7a")]
+        ("캘린더", "gcal", "open", "#1a73e8")]
 # 캘린더 — 기본 브라우저로 구글 캘린더를 연다 (로그인은 그 브라우저에 되어 있는 구글 계정).
 # 계정이 여럿이면 설정에 calendar_url 을 넣는다 (예: https://calendar.google.com/calendar/u/1/r)
 GCAL_URL = "https://calendar.google.com/calendar/r"
-# 구글 드라이브 다시 켜기 — 학교망에서 «다른 컴퓨터에서 바뀌었어요» 실시간 알림이 인증서 오류로 막혀 (2026-11-11 기록 확인)
-# 낮에 바뀐 건 다음 날 아침 드라이브가 새로 켜질 때야 들어온다. 껐다 켜면 그 자리에서 밀린 변경을 한꺼번에 받아 온다.
-GDRIVE_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Google" / "Drive File Stream"
 PUNUI = HERE.parent / "edufine_punui.py"          # 에듀파인 지출품의 (채우기 / --저장 / --결재요청)
 PUNUI_KINDS = ["AI교실 소모품", "물품·교구·재료 구입", "협의회비·학생 식비", "구독료·라이선스", "급식 식재료"]
 PUNUI_SCOPES = ["화면 채우기만", "저장까지", "결재올림 전까지"]
@@ -465,7 +461,7 @@ class Widget:
         rows = [tk.Frame(body, bg=self.bar_bg) for _ in range(2)]
         for r in rows:
             r.pack(anchor="w")
-        half = len(BTNS) // 2      # 윗줄 6개 · 아랫줄 6개 — [복무]는 아랫줄 맨 앞 (12/22 선생님 요청)
+        half = (len(BTNS) + 1) // 2      # 윗줄 6개 · 아랫줄 5개 — [복무]는 아랫줄 맨 앞 (12/22 선생님 요청)
         for i, (text, site, cmd, color) in enumerate(BTNS):
             b = tk.Label(rows[0 if i < half else 1], text=text, bg=self.bar_bg, fg=bar_color(color), font=("Malgun Gothic", 9, "bold"),
                          padx=8, pady=4, cursor="hand2")
@@ -1021,54 +1017,6 @@ class Widget:
         log(what or "%s %s" % (site, cmd), seen, t0)
         return last
 
-    # ── 구글 드라이브 다시 켜기 ──
-    def gdrive_restart(self):
-        self.busy = "드라이브 다시 켜는 중"
-
-        def running():
-            out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq GoogleDriveFS.exe", "/NH"], capture_output=True,
-                                 text=True, encoding="mbcs", errors="replace", creationflags=NO_WINDOW).stdout
-            return "GoogleDriveFS.exe" in out
-
-        def exe():
-            # 버전 폴더(예: 133.0.2.0) 중 가장 높은 것 — 드라이브가 스스로 업데이트하면 폴더 이름이 바뀐다
-            vers = [d for d in GDRIVE_DIR.glob("*") if (d / "GoogleDriveFS.exe").exists()]
-            key = lambda d: [int(x) if x.isdigit() else 0 for x in d.name.split(".")]
-            return (max(vers, key=key) / "GoogleDriveFS.exe") if vers else None
-
-        def fn():
-            t0 = time.time()
-            msg, color = "", "#c0392b"
-            try:
-                path = exe()
-                if not path:
-                    msg = "앗, 구글 드라이브 프로그램을 못 찾았어요"
-                    return
-                if running():
-                    subprocess.run(["taskkill", "/IM", "GoogleDriveFS.exe", "/T"], capture_output=True, creationflags=NO_WINDOW)
-                    for _ in range(16):              # 스스로 닫히기를 8초까지 기다린다
-                        time.sleep(0.5)
-                        if not running():
-                            break
-                    else:                            # 트레이 앱이라 안 닫히면 강제로 (켜질 때 하던 일을 이어서 한다)
-                        subprocess.run(["taskkill", "/IM", "GoogleDriveFS.exe", "/T", "/F"], capture_output=True, creationflags=NO_WINDOW)
-                        time.sleep(2)
-                subprocess.Popen([str(path)], cwd=str(path.parent), creationflags=0x00000008)   # DETACHED_PROCESS — 위젯을 꺼도 드라이브는 산다
-                for _ in range(20):
-                    time.sleep(0.5)
-                    if running():
-                        msg, color = "드라이브 다시 켰어요 — 1~2분 뒤 바뀐 내용이 들어와요", "#2f7d4f"
-                        break
-                else:
-                    msg = "앗, 드라이브가 다시 안 켜졌어요 — 시작 메뉴에서 Google Drive 를 눌러 주세요"
-            except Exception as e:
-                msg = "앗, 드라이브 다시 켜기 실패: %s" % type(e).__name__
-            finally:
-                self.busy = None
-                log_line("gdrive  restart  %.1fs  %s" % (time.time() - t0, msg))
-                self.root.after(0, self.say, msg, color, 8000)
-        threading.Thread(target=fn, daemon=True).start()
-
     # ── EVPN ── (EVPN 으로 들어가는 PC 만. 랜선 업무망·EVPN 없는 PC 에서는 엔진이 바로 «됨»)
     def net_items(self, menu):
         for label, value in (("자동  ·  랜선은 바로, 와이파이는 EVPN", "auto"), ("업무망  ·  바로 접속", "direct"),
@@ -1199,9 +1147,6 @@ class Widget:
 
     def click(self, site, cmd, text):
         if self.busy:
-            return
-        if site == "gdrive":                     # 인증서 설정과 상관없다
-            self.gdrive_restart()
             return
         if site == "gcal":                       # 인증서 설정과 상관없다
             url = cfg().get("calendar_url") or GCAL_URL

@@ -129,8 +129,9 @@
     },
     {
       "path": "widget/바로가기위젯.pyw",
-      "sha256": "25a2ca32f2e0a4bbb920f4c99e0ef8e6de60549aa15106109beafc6bc090799e",
+      "sha256": "836b31d13fdf2c4d4eb9cf0fe35702acd46578973dd3f4c68b377ffce8c14ef7",
       "replaces": [
+        "25a2ca32f2e0a4bbb920f4c99e0ef8e6de60549aa15106109beafc6bc090799e",
         "172e7be9c58bb3f19026208cc8eab02333a1c7db0efcd48446d518829d4633e4",
         "da59ded89944cf7added54c042942b97eed9202f1ad3d90b8c0b4ad5557cadeb",
         "54471bb0d904d52b75a45c36276eb1fe66341757744d1ac66054a2c6891840ac",
