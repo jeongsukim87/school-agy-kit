@@ -646,6 +646,9 @@ function Add-Bands($detail,$rows,$old,$tipRow){
         Mini-Text $band $reset 38 $S.hint
     }
 }
+# 끊긴 작업 이어서 하기. 파일이 아직 없으면(업데이트 도중) 이 기능만 쉰다
+$resumeFile=Join-Path $PSScriptRoot 'resume.ps1'
+if(!(Get-Command Start-ResumeWidget -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $resumeFile)){. $resumeFile;$S.resume=$true}
 function Draw-Mini {
     $stack.Children.Clear()
     $now=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(9))
@@ -710,6 +713,7 @@ function Draw-Mini {
         $label=if($winner){Get-Label $winner}else{'추천 가능한 계정 없음'}
         Mini-Text $stack "맡길 AI  ▶  $label" 211 $S.accent
     }
+    if($S.resume -and $R.ready){try{Add-ResumeLine}catch{Write-ResumeLog "줄 $($_.Exception.Message)"}}
 }
 function Refresh-Window {
     if($S.mode -eq 'widget'){
@@ -1125,6 +1129,23 @@ if ($TestUI){
     if($w.IsVisible -or !$mini.IsVisible){throw 'refresh'}
     foreach($rec in $A){$rec|Add-Member -NotePropertyName hidden -NotePropertyValue $true -Force}
     $A[0].hidden=$false
+    if(!$S.resume){throw 'resume file'}
+    Install-Resume
+    $soon=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()+5400;$past=$soon-9000
+    $R.view=[pscustomobject]@{tasks=@(
+        [pscustomobject]@{id='a';tool='app';auto=$false;status='found';title='학급 안내문 초안 다듬기';ended=$past;due=$soon},
+        [pscustomobject]@{id='b';tool='app';auto=$false;status='ready';title='동아리 활동 계획표 만들기';ended=$past;due=$past},
+        [pscustomobject]@{id='c';tool='agy';auto=$true;status='reserved';title='연수 자료 오탈자 찾기';ended=$past;due=$soon})}
+    Draw-Mini;Show-ResumeWindow;$mini.UpdateLayout();$R.win.UpdateLayout()
+    if($R.line.Child.Text -notlike '*이어서 하기 1건*' -or $mini.ContextMenu.Items[8].Header -ne '끊긴 작업 이어서 하기…'){throw 'resume line'}
+    $labels=@($R.win.FindName('body').Children|Where-Object {$_ -is [Windows.Controls.Border]}|ForEach-Object {$_.Child.Children|Where-Object {$_ -is [Windows.Controls.StackPanel]}|ForEach-Object {$_.Children[0].Content}})
+    if(($labels -join '|') -ne '채워지면 알려 주기|이어서 할 문장 복사|예약 취소'){throw 'resume buttons'}
+    foreach($part in @(@($mini,'line'),@($R.win,'window'))){
+        $v=$part[0].Content;$shot=New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]($v.ActualWidth*2)),([int]($v.ActualHeight*2)),192,192,([Windows.Media.PixelFormats]::Pbgra32)
+        $shot.Render($v);$png=New-Object Windows.Media.Imaging.PngBitmapEncoder;$png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($shot))
+        $output=[IO.File]::Create((Join-Path $env:TEMP "school-ai-resume-$($part[1]).png"));try{$png.Save($output)}finally{$output.Dispose()}
+    }
+    $R.win.Close();$R.ready=$false;$R.view=$null
     Invoke-Choice remove $A[0].id
     $A.Clear();Read-List;Start-Display
     if($stack.Children.Count -ne 1){throw 'deleted last visible'}
@@ -1163,5 +1184,7 @@ $timer.Add_Tick({
     }
 })
 $timer.Start()
-if(!$ReadyId -and $A.Count){Check-Update}
-try{[Windows.Threading.Dispatcher]::Run()}finally{$timer.Stop();foreach($j in $S.jobs.Values){Remove-Job $j -Force}}
+if($S.resume){try{Start-Resume}catch{Write-ResumeLog "시작 $($_.Exception.Message)"}}
+# 막 업데이트했는데 새로 생긴 파일이 아직 없으면 한 번 더 받는다
+if((!$ReadyId -or !(Test-Path -LiteralPath $resumeFile)) -and $A.Count){Check-Update}
+try{[Windows.Threading.Dispatcher]::Run()}finally{$timer.Stop();if($S.resume){Stop-Resume};foreach($j in $S.jobs.Values){Remove-Job $j -Force}}

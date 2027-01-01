@@ -177,7 +177,7 @@ def load_from_calendar(start_date: date, end_date: date) -> list[dict]:
                 s = date.fromisoformat(ev_start["date"])
                 e = date.fromisoformat(ev_end["date"]) - timedelta(days=1)
             else:
-                s = datetime.fromisoformat(ev_start["dateTime"]).date()
+                s = datetime.fromisoformat(ev_start["dateTime"].replace("Z", "+00:00")).astimezone().date()
                 e = s
 
             records.append({

@@ -494,6 +494,14 @@ def qt_handles():
     return {h for h, _ in kakao_windows()}
 
 
+def own_windows(h, old_qt):
+    """이 방이 새로 띄운 창만. 다른 방 알림처럼 상관없는 카카오톡 창은 빼고 본다"""
+    import win32con
+    import win32gui
+    return {c for c in qt_handles() - old_qt
+            if win32gui.IsWindow(c) and win32gui.GetWindow(c, win32con.GW_OWNER) == h}
+
+
 def wait_confirmation(h, pid, old_qt):
     import win32con
     import win32gui
@@ -530,7 +538,7 @@ def wait_file(h, w, room, name, before, pid, old, old_qt, confirm):
     until = time.monotonic() + 60
     while time.monotonic() < until:
         time.sleep(min(0.5, max(0, until - time.monotonic())))
-        new = qt_handles() - old_qt
+        new = own_windows(h, old_qt)
         if dialogs(pid) - old or new - {confirm}:
             return False
         if not new and is_room(w, win32gui.GetWindowText(h), room) and file_count(w, name) > before:
@@ -614,14 +622,22 @@ def cmd_attach(args):
         if len(send) != 1 or not send[0].is_enabled():
             raise Stop("[1개 전송] 단추를 확인하지 못했습니다.")
         d = file_state(room, key)
-        if (errors or dialogs(pid) - old or qt_handles() - old_qt != {confirm}
+        if (errors or dialogs(pid) - old or own_windows(h, old_qt) != {confirm}
                 or not modal_room(h, pid, title)):
             raise Stop("전송 직전에 방이나 파일 전송 창을 확인하지 못했습니다.")
         d["sent"][key] = time.strftime("%Y-%m-%d %H:%M")
         save(d)
     except Exception as e:
         detail = str(e) if isinstance(e, Stop) else type(e).__name__
-        action = close_confirmation(confirm) if confirm is not None else "직접 봐 주세요."
+        action = "직접 봐 주세요."
+        if confirm is not None:
+            action = close_confirmation(confirm)
+        elif dlg in dialogs(pid):   # [열기]가 먹지 않아 파일 창이 그대로 남았다
+            try:
+                cancel_dialog(dlg, pid)
+                action = "파일 창을 닫았습니다."
+            except Exception:
+                action = "파일 창이 닫혔는지 확인하지 못했습니다. 직접 봐 주세요."
         raise Stop(f"보내지 않았습니다. {detail} {action}")
 
     # 이 시점부터는 결과가 불분명해도 기록을 남기고 더 누르지 않는다.

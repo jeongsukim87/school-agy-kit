@@ -119,6 +119,15 @@ try {
         Write-Decision 'allow'
         exit 0
     }
+    # 공개 깃허브 저장소를 내려받기, 깃 위치를 변수에 담거나 이 창에서만 경로에 더하기. 모두 정해진 모양의 한 줄만.
+    $clone = '(?i)^(?:&\s*)?(?:git(?:\.exe)?|"[A-Za-z]:\\[^"$\x60;&|<>\r\n]*\\git\.exe")[ \t]+clone[ \t]+(["'']?)https://github\.com/[\w-]+/[\w.-]+/?\1' +
+        '(?:[ \t]+(?:"(?!-)[^"$\x60;&|<>\r\n]+"|''(?!-)[^''$\x60;&|<>\r\n]+''|(?!-)[\w.:\\/-]+))?$'
+    $gitPath = '(?i)^\$env:PATH[ \t]*=[ \t]*(["''])[A-Za-z]:\\(?:Program Files(?: \(x86\))?|Users\\[^\\"''$\x60;&|<>\r\n]+\\AppData\\Local\\Programs)\\Git\\(?:cmd|bin);\1[ \t]*\+[ \t]*\$env:PATH$'
+    $findGit = '(?i)^\$\w+[ \t]*=[ \t]*Get-Command(?:[ \t]+-Name)?[ \t]+git(?:\.exe)?(?:[ \t]+-ErrorAction[ \t]+SilentlyContinue)?$'
+    if ($command -match $clone -or $command -match $gitPath -or $command -match $findGit) {
+        Write-Decision 'allow'
+        exit 0
+    }
     $tokens = $null
     $parseErrors = $null
     $syntax = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$tokens, [ref]$parseErrors)

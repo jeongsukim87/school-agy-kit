@@ -44,10 +44,11 @@
     },
     {
       "path": "kakao_send.py",
-      "sha256": "0c84b6750015e05af5fcf18c78360643fd31cb4da226029b99c8612afef1767d",
+      "sha256": "a590007e5eed14b4968fc6beeaa9146818395190908ee35d3350e8d96fcaa8a0",
       "replaces": [
         "9c0997f0478fbbed358886a1cf233344059ed32a8a1896e8b05d382af44d2a45",
-        "e594504fcc82b21a625165ab46b74bd7cb2e89ba7dc3b747c93c2684311d3468"
+        "e594504fcc82b21a625165ab46b74bd7cb2e89ba7dc3b747c93c2684311d3468",
+        "0c84b6750015e05af5fcf18c78360643fd31cb4da226029b99c8612afef1767d"
       ]
     },
     {
@@ -109,9 +110,10 @@
     },
     {
       "path": "widget/달력위젯.pyw",
-      "sha256": "a03d63631ce4d326c09f33e697b20bb2143e8d1d33ef3f2a44a9273a3db19ae8",
+      "sha256": "c90c2190d7e0d662da4b3898d0002d5d984b321da04e76f78e013da51875f14e",
       "replaces": [
-        "5d6ad445d0e2512dadb92229e1e5d746b9fd3ab5d1bdfbd3cee992c51947ebbe"
+        "5d6ad445d0e2512dadb92229e1e5d746b9fd3ab5d1bdfbd3cee992c51947ebbe",
+        "a03d63631ce4d326c09f33e697b20bb2143e8d1d33ef3f2a44a9273a3db19ae8"
       ]
     },
     {
@@ -176,10 +178,11 @@
     },
     {
       "path": "main.py",
-      "sha256": "7beca179724a15bde877a7902fd005b57e4b4b78b018926d2b2bb76bec4f8dfe",
+      "sha256": "4907a3636737d8faa0c16b8a8b3e2531ced4eccf47bcbb41f6fa3e1ba5a92a96",
       "replaces": [
         "7d240798fb194120877557101feb71bc7525022f0443880ea719582da85ef967",
-        "9e08aba96a20e042bf67bdfe67f34d7fbccee8451f533b7a05fb97d67c28278e"
+        "9e08aba96a20e042bf67bdfe67f34d7fbccee8451f533b7a05fb97d67c28278e",
+        "7beca179724a15bde877a7902fd005b57e4b4b78b018926d2b2bb76bec4f8dfe"
       ]
     },
     {
