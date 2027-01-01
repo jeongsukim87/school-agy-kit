@@ -558,7 +558,7 @@ def cmd_attach(args):
     h, w = find_room(room)
     n = people(w, room)
     button, menu = attach_button(w)
-    if value(w):
+    if value(w).strip():
         raise Stop("입력칸에 쓰던 글이 있어 멈췄습니다. 비운 뒤 다시 해 주세요.")
     code = file_code(room, p, digest, n)
     if args.cmd == "준비":
@@ -575,7 +575,7 @@ def cmd_attach(args):
     old = dialogs(pid)
     errors = []
     title = win32gui.GetWindowText(h)
-    if not is_room(w, title, room) or people(w, room) != n or value(w):
+    if not is_room(w, title, room) or people(w, room) != n or value(w).strip():
         raise Stop("첨부 직전에 방이나 참여자 수, 입력칸을 확인하지 못했습니다.")
     before = file_count(w, p.name)
     dlg = wait_dialog(h, w, button, menu, pid, old, errors)

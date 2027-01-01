@@ -19,11 +19,11 @@ description: 한글(HWP) MCP 연결 상태를 확인하고 준비·시험 순서
 
 ## 2. 한글 MCP 서버 연결
 
-목록에 `hwp`가 이미 있으면 다시 등록하지 않는다. 없으면 `agy.exe`와 `uvx.exe`의 전체 경로를 확인한 뒤 한 번만 등록한다. `uvx`가 없으면 `winget install -e --id astral-sh.uv --source winget`으로 설치하고 `$env:LOCALAPPDATA\Microsoft\WinGet\Links\uvx.exe`에서 찾는다.
+목록에 `hwp`가 이미 있으면 다시 등록하지 않는다. 없으면 `agy.exe`와 `uvx.exe`의 전체 경로를 확인한 뒤 한 번만 등록한다. 학교망에서 보안 인증서 오류로 막히지 않게 아래 `UV_` 설정을 빼지 않는다. `uvx`가 없으면 `winget install -e --id astral-sh.uv --source winget`으로 설치하고 `$env:LOCALAPPDATA\Microsoft\WinGet\Links\uvx.exe`에서 찾는다.
 
 ```powershell
-$argsList = @('mcp','add','hwp','--',$uvxPath,'--with','mcp==1.29.0','hwp-mcp'); & $agyPath @argsList
-& $uvxPath --with mcp==1.29.0 --from hwp-mcp python -c "print('ok')"
+$argsList = @('mcp','add','-e','UV_NATIVE_TLS=1','-e','UV_TLS_CA_STORE=system','hwp','--',$uvxPath,'--with','mcp==1.29.0','hwp-mcp'); & $agyPath @argsList
+$env:UV_NATIVE_TLS='1'; $env:UV_TLS_CA_STORE='system'; & $uvxPath --with mcp==1.29.0 --from hwp-mcp python -c "print('ok')"
 ```
 
 `ok`가 나오면 안티그래비티를 완전히 껐다 켜고(작업표시줄 ^ → 안티 아이콘 오른쪽 클릭 → Quit) `agy mcp list`에서 확인한다.
