@@ -8,7 +8,7 @@
     {
       "name": "school-basic",
       "description": "학교업무 키트의 개인정보 보호 규칙과 점검·기능·의문 명령을 제공합니다.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-basic.zip",
@@ -18,7 +18,7 @@
     {
       "name": "school-work-portal",
       "description": "설정 마법사, EVPN, 인증서 점검과 나이스 로그인을 돕습니다.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-work-portal.zip",
@@ -58,7 +58,7 @@
     {
       "name": "school-google",
       "description": "캘린더·시트·문서·드라이브 연결과 A4 포스터 제작·층별 드라이브 업로드를 돕습니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-google.zip",
@@ -68,7 +68,7 @@
     {
       "name": "school-hwp",
       "description": "한글 MCP(hwp-mcp)를 연결해 문서를 읽고 .hwpx 양식을 채웁니다.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-hwp.zip",
@@ -88,7 +88,7 @@
     {
       "name": "school-widget",
       "description": "나이스·에듀파인 바로가기 위젯과 AI 사용량 위젯 설치·시작 프로그램 등록을 안내합니다.",
-      "version": "0.6.7",
+      "version": "0.6.8",
       "source": {
         "type": "archive",
         "url": "https://github.com/jeongsukim87/school-agy-kit/releases/download/v0.2.0/school-widget.zip",
