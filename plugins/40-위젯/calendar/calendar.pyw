@@ -134,8 +134,8 @@ def fetch(y, m):
                     d0, d1 = date.fromisoformat(st["date"]), date.fromisoformat(en["date"]) - timedelta(days=1)
                     item.update(all=True, s="", e="")
                 else:
-                    a = datetime.fromisoformat(st["dateTime"]).astimezone()
-                    b = datetime.fromisoformat(en["dateTime"]).astimezone()
+                    a = datetime.fromisoformat(st["dateTime"].replace("Z", "+00:00")).astimezone()
+                    b = datetime.fromisoformat(en["dateTime"].replace("Z", "+00:00")).astimezone()
                     d0, d1 = a.date(), (b - timedelta(seconds=1)).date()
                     item.update(all=False, s=a.strftime("%H:%M"), e=b.strftime("%H:%M"))
                 d = max(d0, lo)

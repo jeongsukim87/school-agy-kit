@@ -7,7 +7,7 @@ $stage=Join-Path $parent "pending-$Ticket"
 $backup=Join-Path $parent ("backup-"+(Get-Date -Format yyyyMMdd-HHmmss)+"-$Ticket")
 $log=Join-Path $parent 'update.log'
 $api='https://api.github.com/repos/jeongsukim87/school-agy-kit/git'
-$files=@('widget.ps1','provider.ps1','state.ps1','ag-query.ps1','update.ps1','start.vbs','icons/ag.png','icons/claude.png','icons/codex.png')
+$files=@('widget.ps1','provider.ps1','state.ps1','ag-query.ps1','update.ps1','resume.ps1','resume_jobs.py','start.vbs','icons/ag.png','icons/claude.png','icons/codex.png')
 function Report($status,$message){
     try{
         if((Test-Path $log) -and (Get-Item $log).Length -gt 65536){[IO.File]::WriteAllText($log,'')}
@@ -38,8 +38,12 @@ function Prepare-Update {
         if($node.Count -ne 1 -or $node[0].mode -ne '100644' -or $node[0].sha -notmatch '^[a-f0-9]{40}\z' -or $node[0].size -gt 2097152){throw 'manifest'}
         $sha=$node[0].sha
         $path=Join-Path $live $file
-        if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'link'}
-        $bytes=[IO.File]::ReadAllBytes($path)
+        # 새로 생긴 파일은 아직 없을 수 있다
+        $bytes=[byte[]]@()
+        if(Test-Path -LiteralPath $path){
+            if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'link'}
+            $bytes=[IO.File]::ReadAllBytes($path)
+        }
         if($file -notlike '*.png'){
             $text=[Text.Encoding]::UTF8.GetString($bytes).Replace(([string][char]13+[char]10),[string][char]10)
             $bytes=[Text.Encoding]::UTF8.GetBytes($text)
@@ -69,13 +73,14 @@ function Install-Update {
     $stop=[Threading.EventWaitHandle]::OpenExisting("Local\SchoolStop-$Ticket")
     $ready=New-Object Threading.EventWaitHandle $false,AutoReset,"Local\SchoolReady-$Ticket"
     [void][IO.Directory]::CreateDirectory("$backup\icons")
-    foreach($file in $files){[IO.File]::Copy((Join-Path $live $file),(Join-Path $backup $file))}
+    foreach($file in $files){if(Test-Path -LiteralPath (Join-Path $live $file)){[IO.File]::Copy((Join-Path $live $file),(Join-Path $backup $file))}}
     [void]$stop.Set()
     if(!$owner.WaitForExit(20000)){Report 'deferred' '계정 설정을 마치고 다음 실행 때 다시 확인하세요.';return}
     $written=New-Object Collections.ArrayList
     try{
         foreach($file in $files){
-            [IO.File]::Replace((Join-Path $stage $file),(Join-Path $live $file),[NullString]::Value)
+            $to=Join-Path $live $file
+            if(Test-Path -LiteralPath $to){[IO.File]::Replace((Join-Path $stage $file),$to,[NullString]::Value)}else{[IO.File]::Move((Join-Path $stage $file),$to)}
             [void]$written.Add($file)
         }
         $child=Start-Widget
@@ -86,7 +91,10 @@ function Install-Update {
         throw 'startup'
     }catch{
         if($child -and !$child.HasExited){$child.Kill();$child.WaitForExit()}
-        foreach($file in $written){[IO.File]::Copy((Join-Path $backup $file),(Join-Path $live $file),$true)}
+        foreach($file in $written){
+            $from=Join-Path $backup $file
+            if(Test-Path -LiteralPath $from){[IO.File]::Copy($from,(Join-Path $live $file),$true)}else{[IO.File]::Delete((Join-Path $live $file))}
+        }
         [void](Start-Widget)
         Report 'rollback' '새 버전 실행에 실패해 이전 버전으로 복구했습니다.'
     }
