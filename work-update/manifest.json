@@ -44,8 +44,10 @@
     },
     {
       "path": "kakao_send.py",
-      "sha256": "e594504fcc82b21a625165ab46b74bd7cb2e89ba7dc3b747c93c2684311d3468",
-      "replaces": []
+      "sha256": "9c0997f0478fbbed358886a1cf233344059ed32a8a1896e8b05d382af44d2a45",
+      "replaces": [
+        "e594504fcc82b21a625165ab46b74bd7cb2e89ba7dc3b747c93c2684311d3468"
+      ]
     },
     {
       "path": "main_41.py",

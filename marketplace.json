@@ -78,7 +78,7 @@
     {
       "name": "school-messenger",
       "description": "쿨메신저·명단쪽지·카카오톡 읽기와 확인 후 보내기 절차를 제공합니다.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "source": {
         "type": "archive",
         "url": "https://github.com/<강사 깃허브 주소>/school-agy-kit/releases/download/v0.1.0/school-messenger.zip",
